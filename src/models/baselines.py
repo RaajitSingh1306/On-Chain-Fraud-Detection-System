@@ -14,9 +14,9 @@ from typing import Optional
 
 logger = logging.getLogger(__name__)
 
-FEATURE_COLS = [f"f{i}" for i in range(1, 167)] + [
-    "tx_freq", "amount_mean", "amount_skew", "address_age",
-    "clustering_coeff", "burst_score", "pageRank",
+# f1 = time step; address_age, amount_mean, amount_skew are time-step proxies
+FEATURE_COLS = [f"f{i}" for i in range(2, 167)] + [
+    "tx_freq", "clustering_coeff", "burst_score", "pageRank",
 
 ]
 

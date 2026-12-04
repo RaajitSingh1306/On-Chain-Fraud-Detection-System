@@ -107,11 +107,11 @@ async def explain_address(address: AddressParam, driver: AsyncDriver = Depends(g
 
     if _shap_tree_explainer is not None:
 
-        x_node_xgb = x_node[:, :-1]
+        x_node_xgb = x_node
         shap_features = compute_shap_for_node(
             _shap_tree_explainer,
             x_node_xgb,
-            feature_names=FEATURE_COLS[:-1],
+            feature_names=FEATURE_COLS,
             top_k=10,
         )
     else:

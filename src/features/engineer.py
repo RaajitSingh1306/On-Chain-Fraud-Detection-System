@@ -19,7 +19,8 @@ FEATURE_COLS   = [f"f{i}" for i in range(1, 167)]
 
 def load_base(features_path, classes_path, edgelist_path):
     features = pd.read_csv(features_path, header=None,
-                           names=["txId", "timeStep"] + FEATURE_COLS)
+                           names=["txId"] + FEATURE_COLS)  # 167 cols; f1 = time step
+    features["timeStep"] = features["f1"].astype(int)
     features["txId"] = features["txId"].astype(int)
     classes  = pd.read_csv(classes_path)
     edges    = pd.read_csv(edgelist_path)

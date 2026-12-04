@@ -1,13 +1,12 @@
 {
   "model_type": "GraphSAGE",
-  "in_channels": 174,
+  "in_channels": 169,
   "hidden_channels": 128,
   "out_channels": 2,
   "num_layers": 3,
   "dropout": 0.3,
   "aggr": "mean",
   "feature_columns": [
-    "f1",
     "f2",
     "f3",
     "f4",
@@ -174,29 +173,14 @@
     "f165",
     "f166",
     "tx_freq",
-    "amount_mean",
-    "amount_skew",
-    "address_age",
     "clustering_coeff",
     "burst_score",
-    "pageRank",
-    "communityId"
+    "pageRank"
   ],
   "label_encoding": {
     "licit": 0,
     "illicit": 1,
     "unknown": -1
   },
-  "training_info": {
-    "best_val_pr_auc": 0.4842681676043737,
-    "best_epoch": 0,
-    "test_pr_auc": 0.4842681676043737,
-    "test_f1": 0.33476394849785407,
-    "test_precision": 0.23022432113341204,
-    "test_recall": 0.6132075471698113,
-    "wandb_run_id": "local-training",
-    "train_time_steps": "1-34",
-    "val_time_steps": "35-39",
-    "test_time_steps": "40-49"
-  }
+  "_note": "No trained checkpoint. Regenerate after scripts/eval_elliptic.py; do not quote old training_info."
 }

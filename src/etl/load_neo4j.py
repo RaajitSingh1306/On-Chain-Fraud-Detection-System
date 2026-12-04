@@ -30,8 +30,9 @@ def load_nodes(driver):
 
     features_df = pd.read_csv(
         FEATURES_PATH, header=None,
-        names=["txId", "timeStep"] + FEATURE_COLS
+        names=["txId"] + FEATURE_COLS  # 167 cols; f1 = time step
     )
+    features_df["timeStep"] = features_df["f1"].astype(int)
     features_df["txId"] = features_df["txId"].astype(int)
 
     logger.info("Loading classes CSV...")
