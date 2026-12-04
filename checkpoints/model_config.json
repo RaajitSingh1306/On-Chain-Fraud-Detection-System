@@ -1,6 +1,6 @@
 {
   "model_type": "GraphSAGE",
-  "in_channels": 169,
+  "in_channels": 165,
   "hidden_channels": 128,
   "out_channels": 2,
   "num_layers": 3,
@@ -171,16 +171,12 @@
     "f163",
     "f164",
     "f165",
-    "f166",
-    "tx_freq",
-    "clustering_coeff",
-    "burst_score",
-    "pageRank"
+    "f166"
   ],
   "label_encoding": {
     "licit": 0,
     "illicit": 1,
     "unknown": -1
   },
-  "_note": "No trained checkpoint. Regenerate after scripts/eval_elliptic.py; do not quote old training_info."
+  "_note": "Architecture only; no trained checkpoint is committed. Evaluated models use the 165 raw features (f2-f166); see docs/eval_report.md."
 }

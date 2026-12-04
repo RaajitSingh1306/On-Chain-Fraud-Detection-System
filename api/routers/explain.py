@@ -57,18 +57,8 @@ async def _lazy_load():
         _model, config = load_model_from_config(checkpoint_path, config_path)
         _model_version = f"{_model_version} (Model: {config.get('model_type', 'unknown')})"
 
-        if os.environ.get("ENV") == "production":
-            _data = load_pyg_data()
-        else:
-            try:
-                _data = load_pyg_data()
-            except FileNotFoundError:
-                _data = load_pyg_data(parquet_path="mocks/person_a/mock_features_combined.parquet", mock_edges=True)
-
-        try:
-            df = pd.read_parquet("data/processed/features_combined.parquet", columns=["txId"])
-        except FileNotFoundError:
-            df = pd.read_parquet("mocks/person_a/mock_features_combined.parquet", columns=["txId"])
+        _data = load_pyg_data()
+        df = pd.read_parquet("data/processed/features_combined.parquet", columns=["txId"])
 
         _txid_to_idx = {str(txid): i for i, txid in enumerate(df["txId"])}
         _gnn_explainer = build_gnn_explainer(_model)

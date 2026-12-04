@@ -8,9 +8,8 @@ import logging
 logger = logging.getLogger(__name__)
 
 # f1 = time step; address_age, amount_mean, amount_skew are time-step proxies; communityId is an ordinal id
-FEATURE_COLS = [f"f{i}" for i in range(2, 167)] + [
-    "tx_freq", "clustering_coeff", "burst_score", "pageRank",
-]
+# Graph features (tx_freq, clustering_coeff, burst_score, pageRank) were not evaluated, so they are not model inputs.
+FEATURE_COLS = [f"f{i}" for i in range(2, 167)]
 
 def load_pyg_data(
     parquet_path: str = "data/processed/features_combined.parquet",
@@ -47,11 +46,10 @@ def load_pyg_data(
         f"licit={int((y == 0).sum())}, unknown={int((y == -1).sum())}"
     )
 
-    if mock_edges or not os.path.exists(edgelist_path):
-        if not mock_edges:
-            logger.warning(
-                f"Edgelist not found at {edgelist_path} -- generating mock edges"
-            )
+    if not mock_edges and not os.path.exists(edgelist_path):
+        raise FileNotFoundError(f"Edgelist not found: {edgelist_path}")
+
+    if mock_edges:
 
         rng = np.random.default_rng(42)
         n_edges = 234355  

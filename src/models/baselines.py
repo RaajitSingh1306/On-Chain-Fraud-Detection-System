@@ -15,10 +15,7 @@ from typing import Optional
 logger = logging.getLogger(__name__)
 
 # f1 = time step; address_age, amount_mean, amount_skew are time-step proxies
-FEATURE_COLS = [f"f{i}" for i in range(2, 167)] + [
-    "tx_freq", "clustering_coeff", "burst_score", "pageRank",
-
-]
+FEATURE_COLS = [f"f{i}" for i in range(2, 167)]  # graph features not evaluated, not used
 
 def load_and_split(parquet_path: str) -> tuple:
     """

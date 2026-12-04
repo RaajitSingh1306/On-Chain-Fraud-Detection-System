@@ -36,6 +36,9 @@
 > [!CAUTION]
 > **Compliance Disclaimer** — This system is a **research and portfolio demonstration only**. It is NOT a certified AML/CFT compliance tool, a regulated financial product, or a legally defensible fraud-detection system. It must not be used for regulatory reporting, enforcement decisions, or any purpose requiring compliance with financial regulations (BSA, FinCEN, EU AMLD, or equivalent). The authors disclaim all liability for any such use.
 
+> [!NOTE]
+> **Scope and status.** Measured results (temporal-split evaluation of LR, RF, XGBoost and GraphSAGE on the 165 raw Elliptic features) come from `scripts/eval_elliptic.py` and are in `docs/eval_report.md`. The Neo4j/Redis/FastAPI/React layer is a serving demonstration: no trained checkpoint is committed, its scores have not been validated against those results, and its latency and scale figures are design targets, not measurements. In the API, "wallet" and "address" mean Elliptic transaction IDs (numeric), not blockchain addresses.
+
 ---
 
 ## 🌐 Overview
@@ -54,7 +57,7 @@ The system ingests raw transaction graphs into **Neo4j**, engineers temporal & s
 | 🔢 **Transactions** | 203,769 nodes |
 | 🔗 **Edges** | 234,355 directed BTC flows |
 | ⏱️ **Temporal Snapshots** | 49 timesteps |
-| 📊 **Features** | 166 raw + 8 engineered |
+| 📊 **Features** | 165 raw (f1 = time step, excluded) |
 | ⚡ **Inference Latency** | <500ms (cached) |
 
 </td>
@@ -313,11 +316,11 @@ On-Chain-Fraud-Detection-System/
 <summary><b>📡 Example: Wallet Risk Lookup</b></summary>
 
 ```bash
-curl -H "X-API-Key: $API_KEY" http://localhost:8000/wallet/0xabc123
+curl -H "X-API-Key: $API_KEY" http://localhost:8000/wallet/<txId>
 
 # Response:
 {
-  "address": "0xabc123",
+  "address": "<txId>",
   "risk_score": 0.87,
   "predicted_label": "illicit",
   "confidence": 0.873,
@@ -336,11 +339,11 @@ curl -H "X-API-Key: $API_KEY" http://localhost:8000/wallet/0xabc123
 <summary><b>🧠 Example: GNNExplainer</b></summary>
 
 ```bash
-curl -X POST -H "X-API-Key: $API_KEY" http://localhost:8000/explain/0xabc123
+curl -X POST -H "X-API-Key: $API_KEY" http://localhost:8000/explain/<txId>
 
 # Response:
 {
-  "target_node": "0xabc123",
+  "target_node": "<txId>",
   "subgraph": {
     "nodes": [...],
     "edges": [...],
@@ -365,7 +368,7 @@ curl -X POST -H "X-API-Key: $API_KEY" http://localhost:8000/explain/0xabc123
 | **Latency p50** `/wallet` | <500ms (cached) | ⚡ |
 | **Latency p95** `/wallet` | <5000ms | ⚡ |
 | **Scale Validation** | 10M+ edges (synthetic inflation) | 📈 |
-| **Feature Dimensions** | 166 raw + 8 engineered = 174 | ✅ |
+| **Feature Dimensions** | 165 raw features evaluated (graph features not used) | ✅ |
 
 </div>
 

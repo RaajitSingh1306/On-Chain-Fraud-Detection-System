@@ -68,17 +68,13 @@ if __name__ == "__main__":
     from src.models.graphsage import GraphSAGE
 
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    print(f"Loading mock data for temporal evaluation...")
-
-    try:
-        data = load_pyg_data()
-    except FileNotFoundError:
-        print("Using mock data")
-        data = load_pyg_data(parquet_path="mocks/person_a/mock_features_combined.parquet", mock_edges=True)
+    print("Loading data for temporal evaluation...")
+    data = load_pyg_data()
 
     model = GraphSAGE(in_channels=data.x.shape[1], hidden_channels=128, out_channels=2, num_layers=3)
-    if os.path.exists(args.checkpoint):
-        model.load_state_dict(torch.load(args.checkpoint, weights_only=True))
+    if not os.path.exists(args.checkpoint):
+        raise SystemExit("checkpoint not found: %s (train one first)" % args.checkpoint)
+    model.load_state_dict(torch.load(args.checkpoint, weights_only=True))
     model.to(device)
 
     results = evaluate_per_timestep(model, data, device)
