@@ -193,7 +193,7 @@ flowchart LR
 </div>
 
 > [!NOTE]
-> XGBoost / Random Forest may match or exceed GNN PR-AUC on this dataset (consistent with published Elliptic literature). The GNN advantage is **inductive generalization** to unseen nodes at inference time, not necessarily higher static PR-AUC.
+> Measured on the temporal split (numbers in [docs/eval_report.md](docs/eval_report.md), generated from saved runs): the tree baselines outperform the GraphSAGE configurations tested here, and every model collapses after the dark-market shutdown (time step 43). An inductive-generalization advantage for GNNs is not demonstrated by this repository.
 
 ---
 

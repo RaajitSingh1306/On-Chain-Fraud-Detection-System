@@ -1,0 +1,13 @@
+nodes=203769 edges=234355 ts=1-49 illicit=4545 licit=42019 unknown=157205
+edges inside one time step: 1.0000
+split: train=29894 (illicit 3462)  val=5486 (447)  test=11184 (636)
+LR[local]                    PR-AUC 0.155 [0.140,0.170]  F1 0.368 P 0.263 R 0.616  (val PR-AUC 0.323)
+RF[local]                    PR-AUC 0.659 [0.622,0.690]  F1 0.696 P 0.920 R 0.560  (val PR-AUC 0.951)
+XGB[local]                   PR-AUC 0.652 [0.615,0.685]  F1 0.671 P 0.925 R 0.527  (val PR-AUC 0.956)
+LR[all]                      PR-AUC 0.236 [0.214,0.266]  F1 0.345 P 0.271 R 0.473  (val PR-AUC 0.563)
+RF[all]                      PR-AUC 0.669 [0.632,0.699]  F1 0.715 P 0.914 R 0.586  (val PR-AUC 0.957)
+XGB[all]                     PR-AUC 0.670 [0.632,0.701]  F1 0.717 P 0.906 R 0.593  (val PR-AUC 0.962)
+GraphSAGE2L[local] seed0     PR-AUC 0.554 [0.509,0.592]  F1 0.546 P 0.535 R 0.558  (val PR-AUC 0.843)
+GraphSAGE2L[local] seed1     PR-AUC 0.567 [0.524,0.604]  F1 0.561 P 0.595 R 0.531  (val PR-AUC 0.833)
+GraphSAGE2L[local] seed2     PR-AUC 0.566 [0.524,0.603]  F1 0.548 P 0.558 R 0.539  (val PR-AUC 0.820)
+wrote results/elliptic_local/metrics.json and per_step.csv in 359s

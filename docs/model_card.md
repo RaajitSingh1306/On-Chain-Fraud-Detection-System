@@ -12,15 +12,18 @@
 - NOT intended for: regulatory use, enforcement, financial compliance decisions
 
 ## Performance
-*(Placeholder: Metrics to be filled after W&B sweep)*
 
-| Split | PR-AUC | F1 | Precision | Recall |
-|---|---|---|---|---|
-| Val (35–39) | *see model_config.json* | *TBD* | *TBD* | *TBD* |
-| Test (40–49) | *see model_config.json* | *TBD* | *TBD* | *TBD* |
+Measured on the temporal split (train 1-34, val 35-39, test 40-49); details and caveats in `docs/eval_report.md`.
+
+| Model | Val PR-AUC | Test PR-AUC | Test F1 |
+|---|---|---|---|
+| GraphSAGE3L[all] (mean of 3 seeds) | 0.803 | 0.491 | 0.519 |
+| GraphSAGE2L[local] (mean of 3 seeds) | 0.832 | 0.562 | 0.552 |
+
+No trained checkpoint is committed; `checkpoints/model_config.json` records the architecture only.
 
 ## Known Limitations
-1. **Temporal degradation:** F1 degrades at time steps 45–49 due to distribution shift.
+1. **Temporal degradation:** per-step PR-AUC of the tree baselines falls below 0.5 at time step 43 (see `docs/eval_report.md`). Models trained on steps 1-34 do not hold up after the shutdown.
 2. **High-volume exchange false positives:** Exchanges resemble mixers structurally (high `tx_freq`, `burst_score`) — common FP source.
 3. **Unknown node boundary effects:** Nodes neighboring many unknown-class nodes have noisier neighborhood aggregation.
 4. **SHAP approximation:** KernelExplainer SHAP does not capture message-passing structure — explanations are feature-attribution approximations only.
