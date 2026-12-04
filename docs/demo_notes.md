@@ -12,7 +12,7 @@ What can be shown honestly, in order of evidence.
 ## 2. API (about 2 min) - needs Neo4j loaded and scored
 - Start the stack per `docs/runbook.md`; open http://localhost:8000/docs (only when `ENV` is not `production`).
 - Call `/wallet/{txId}`, `/wallet/{txId}/subgraph`, `/wallet/path/find`, `/cluster/list`. Ids are integer txIds.
-- Say plainly: the API tests use a fake Neo4j; latency was not measured.
+- Say plainly: smoke-tested on a live Neo4j before scoring (no model run); latency was not measured.
 
 ## 3. Dashboard - prototype only
 - `frontend/client` shows the intended UI. Its data is static and placeholder; it does not call the API. Do not present any number on those pages as a result.

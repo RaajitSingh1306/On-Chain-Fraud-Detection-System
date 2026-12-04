@@ -9,7 +9,7 @@ Fraud detection on the Elliptic Bitcoin transaction graph (203,769 transactions,
 | Part | What it is | Evidence |
 |---|---|---|
 | Evaluation | Temporal-split comparison of LR, RF, XGBoost and GraphSAGE on the 165 raw features (`scripts/eval_elliptic.py`) | Measured; see `docs/eval_report.md` |
-| Serving | Neo4j + Redis + FastAPI scoring/lookup API | Unit-tested with a fake Neo4j/Redis (`tests/unit/test_api*.py`). Not run against a live Neo4j or a trained checkpoint |
+| Serving | Neo4j + Redis + FastAPI scoring/lookup API | Unit-tested with a fake Neo4j/Redis (`tests/unit/test_api*.py`); smoke-tested on a live Neo4j with the full graph loaded (wallet, subgraph, path, score, cluster list, health) before any scoring. No trained checkpoint: batch scoring and `/explain` are untested end to end |
 | Dashboard | React pages in `frontend/client` | UI prototype. Static placeholder data; does not call the API |
 
 The serving model comes from `scripts/run_gnn_training.py`, a separate training path from the GraphSAGE runs in the evaluation; its own metrics are not in the eval report.
@@ -27,7 +27,7 @@ There is no BFF/JWT layer. The API is called directly with an `X-API-Key` header
                                                Neo4j :7687    Redis :6379
 ```
 
-`docker-compose.yml` defines: `neo4j` (APOC + GDS plugins; config not tested), `redis`, `fastapi`, `dashboard`, and `batch-job` (profile `batch`). FastAPI binds to 127.0.0.1:8000.
+`docker-compose.yml` defines: `neo4j` (APOC 5.26 + GDS 2.13 plugins load; verified), `redis`, `fastapi`, `dashboard`, and `batch-job` (profile `batch`). FastAPI binds to 127.0.0.1:8000.
 
 ## Data flow
 

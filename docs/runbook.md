@@ -2,7 +2,7 @@
 
 > **Compliance Disclaimer:** This system is a research and portfolio demonstration only. It is NOT a certified AML/CFT compliance tool, a regulated financial product, or a legally defensible fraud-detection system. It must not be used for regulatory reporting, enforcement decisions, or any purpose requiring compliance with financial regulations (BSA, FinCEN, EU AMLD, or equivalent). The authors disclaim all liability for any such use.
 
-Status: the commands below are the intended path. The API code is tested with a fake Neo4j; the Docker stack and a full live run have not been verified end to end.
+Status: the commands below are the intended path. The API was smoke-tested on a live Neo4j (host uvicorn, Redis container) after the ETL step. Training, batch scoring, `/explain` and the Docker `fastapi` image have not been run.
 
 ## Cold start
 
@@ -20,6 +20,7 @@ bash scripts/download_elliptic.sh          # Windows: scripts/download_elliptic.
 
 # 4. ETL (host scripts reach Neo4j on localhost)
 export NEO4J_URI=bolt://localhost:7687     # PowerShell: $env:NEO4J_URI="bolt://localhost:7687"
+# the loader reads data/raw/elliptic_txs_*.csv; copy the CSVs up if they are in a subfolder
 python src/etl/load_neo4j.py
 python src/features/engineer.py
 python src/features/build_pyg.py

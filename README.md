@@ -39,7 +39,7 @@
 > [!NOTE]
 > **Scope and status.** Measured results (temporal-split evaluation of LR, RF, XGBoost and GraphSAGE on the 165 raw Elliptic features) come from `scripts/eval_elliptic.py` and are in `docs/eval_report.md`. The Neo4j/Redis/FastAPI/React layer is a serving demonstration: no trained checkpoint is committed, its scores have not been validated against those results, and its latency and scale figures are design targets, not measurements. In the API, "wallet" and "address" mean Elliptic transaction IDs (numeric), not blockchain addresses.
 >
-> **Frontend and API status.** The React pages in `frontend/client` are a UI prototype: they use static placeholder data and do not call the API. The API is covered by `tests/unit/test_api*.py` (fake Neo4j and Redis) and has not been run against a live Neo4j.
+> **Frontend and API status.** The React pages in `frontend/client` are a UI prototype: they use static placeholder data and do not call the API. The API is covered by `tests/unit/test_api*.py` (fake Neo4j and Redis) and was smoke-tested against a live Neo4j 5 (APOC 5.26, GDS 2.13) with the full Elliptic graph loaded and nodes unscored. Training, batch scoring, `/explain` and the Docker `fastapi` image were not run.
 
 ---
 
