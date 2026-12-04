@@ -4,7 +4,7 @@
 <img src="https://capsule-render.vercel.app/api?type=waving&color=0:0D1117,50:4D6AF5,100:00D4AA&height=220&section=header&text=On-Chain%20Fraud%20Detection&fontSize=42&fontColor=FFFFFF&animation=fadeIn&fontAlignY=35&desc=Graph%20Neural%20Network%20•%20AML%20Intelligence%20System&descSize=18&descAlignY=55&descColor=94A3B8" width="100%" />
 
 <!-- Animated Typing SVG -->
-<a href="https://github.com/SKYLINE217/On-Chain-Fraud-Detection-System">
+<a href="https://github.com/RaajitSingh1306/On-Chain-Fraud-Detection-System">
   <img src="https://readme-typing-svg.demolab.com?font=JetBrains+Mono&weight=600&size=22&duration=3000&pause=1000&color=4D6AF5&center=true&vCenter=true&multiline=true&repeat=true&width=700&height=80&lines=Real-time+Graph-Based+Fraud+Detection;203K+Transactions+%E2%80%A2+234K+Edges+%E2%80%A2+49+Timesteps;GraphSAGE+%7C+GAT+%7C+GNNExplainer+%7C+SHAP" alt="Typing SVG" />
 </a>
 
@@ -38,6 +38,8 @@
 
 > [!NOTE]
 > **Scope and status.** Measured results (temporal-split evaluation of LR, RF, XGBoost and GraphSAGE on the 165 raw Elliptic features) come from `scripts/eval_elliptic.py` and are in `docs/eval_report.md`. The Neo4j/Redis/FastAPI/React layer is a serving demonstration: no trained checkpoint is committed, its scores have not been validated against those results, and its latency and scale figures are design targets, not measurements. In the API, "wallet" and "address" mean Elliptic transaction IDs (numeric), not blockchain addresses.
+>
+> **Frontend and API status.** The React pages in `frontend/client` are a UI prototype: they use static placeholder data and do not call the API. The API is covered by `tests/unit/test_api*.py` (fake Neo4j and Redis) and has not been run against a live Neo4j.
 
 ---
 
@@ -47,9 +49,9 @@
 <tr>
 <td width="60%">
 
-A production-grade **Graph Neural Network** pipeline for detecting illicit Bitcoin transactions, built on the [Elliptic Bitcoin Transaction Dataset](https://www.kaggle.com/datasets/ellipticco/elliptic-data-set).
+A **Graph Neural Network** pipeline for detecting illicit Bitcoin transactions, built on the [Elliptic Bitcoin Transaction Dataset](https://www.kaggle.com/datasets/ellipticco/elliptic-data-set).
 
-The system ingests raw transaction graphs into **Neo4j**, engineers temporal & structural features, trains **GraphSAGE** and **GAT** models with **PyTorch Geometric**, and serves real-time risk scores through a **FastAPI** backend with **Redis** caching — all visualized in a **React 18** dashboard with interactive graph exploration.
+The system ingests raw transaction graphs into **Neo4j**, engineers temporal & structural features, trains **GraphSAGE** and **GAT** models with **PyTorch Geometric**, and serves real-time risk scores through a **FastAPI** backend with **Redis** caching — and a **React 18** dashboard prototype (static demo data; not yet wired to the API).
 
 **Key Numbers:**
 | | |
@@ -58,7 +60,7 @@ The system ingests raw transaction graphs into **Neo4j**, engineers temporal & s
 | 🔗 **Edges** | 234,355 directed BTC flows |
 | ⏱️ **Temporal Snapshots** | 49 timesteps |
 | 📊 **Features** | 165 raw (f1 = time step, excluded) |
-| ⚡ **Inference Latency** | <500ms (cached) |
+| **Inference Latency** | not measured (design target: <500ms cached) |
 
 </td>
 <td width="40%">
@@ -111,7 +113,6 @@ flowchart LR
 
     subgraph API["⚡ Serving Layer"]
         FA[FastAPI\nInference]
-        BFF[Node.js BFF\nJWT + Rate Limit]
     end
 
     subgraph UI["🎨 Frontend"]
@@ -124,7 +125,7 @@ flowchart LR
     GS & GA --> FA
     EX --> FA
     FA <--> RED
-    FA --> BFF --> RC
+    FA --> RC
     RC --> SG & CH
 
     style NEO fill:#1e293b,stroke:#4581C3,color:#fff
@@ -134,7 +135,6 @@ flowchart LR
     style GA fill:#1e293b,stroke:#9333EA,color:#fff
     style EX fill:#1e293b,stroke:#F59E0B,color:#fff
     style FA fill:#1e293b,stroke:#EE4C2C,color:#fff
-    style BFF fill:#1e293b,stroke:#68A063,color:#fff
     style RC fill:#1e293b,stroke:#61DAFB,color:#fff
     style SG fill:#1e293b,stroke:#4D6AF5,color:#fff
     style CH fill:#1e293b,stroke:#4D6AF5,color:#fff
@@ -149,11 +149,10 @@ flowchart LR
 | Layer | Technology | Purpose |
 |:---:|:---|:---|
 | 🗄️ **Graph Store** | Neo4j 5 + APOC + GDS | Native graph storage, community detection, path queries |
-| ⚡ **Cache** | Redis 7 | Sub-millisecond score caching, session store |
+| ⚡ **Cache** | Redis 7 | Score caching |
 | 🧠 **ML Models** | PyTorch Geometric 2.5+ | GraphSAGE (primary), GAT (secondary), GNNExplainer |
 | 🔬 **Explainability** | SHAP + GNNExplainer | Per-node feature attribution, subgraph explanations |
 | 🚀 **API** | FastAPI + Pydantic v2 | Type-safe ML inference endpoints |
-| 🛡️ **BFF** | Express.js + Helmet.js | JWT auth, rate limiting, security headers |
 | 🎨 **Dashboard** | React 18 + Vite | Interactive graph viz (Sigma.js), analytics (Recharts) |
 | 🐳 **Orchestration** | Docker Compose | Full-stack containerized deployment |
 
@@ -217,7 +216,7 @@ flowchart LR
 # ─────────────────────────────────────────────────
 # 1 │ Clone & Configure
 # ─────────────────────────────────────────────────
-git clone https://github.com/SKYLINE217/On-Chain-Fraud-Detection-System.git
+git clone https://github.com/RaajitSingh1306/On-Chain-Fraud-Detection-System.git
 cd On-Chain-Fraud-Detection-System
 cp .env.example .env          # ← Fill in your secrets
 
@@ -241,7 +240,7 @@ python src/features/build_pyg.py
 # ─────────────────────────────────────────────────
 # 5 │ Launch API + Dashboard
 # ─────────────────────────────────────────────────
-docker compose up fastapi bff -d
+docker compose up fastapi dashboard -d
 
 # ─────────────────────────────────────────────────
 # 6 │ Open Dashboard  🎉
@@ -280,7 +279,7 @@ On-Chain-Fraud-Detection-System/
 │   └── validate_scores.py          #   Score distribution sanity checks
 │
 ├── 🧪 tests/                       # Test Suite
-│   └── load_tests/                 #   Locust-based API load tests
+│   └── load/                       #   Locust script (no results recorded)
 │
 ├── 📚 docs/                        # Documentation
 │   ├── architecture.md             #   System design + service diagram
@@ -365,9 +364,7 @@ curl -X POST -H "X-API-Key: $API_KEY" http://localhost:8000/explain/<txId>
 |:---|:---|:---:|
 | **Primary Metric** | PR-AUC (illicit class) | 🎯 |
 | **Temporal Split** | Train ≤34 / Val 35–39 / Test ≥40 | ✅ |
-| **Latency p50** `/wallet` | <500ms (cached) | ⚡ |
-| **Latency p95** `/wallet` | <5000ms | ⚡ |
-| **Scale Validation** | 10M+ edges (synthetic inflation) | 📈 |
+| **Latency / scale** | Design targets only (p50 <500ms cached, p95 <5s, 10M edges) | not measured |
 | **Feature Dimensions** | 165 raw features evaluated (graph features not used) | ✅ |
 
 </div>
@@ -385,23 +382,14 @@ curl -X POST -H "X-API-Key: $API_KEY" http://localhost:8000/explain/<txId>
 | 📖 [Runbook](docs/runbook.md) | Cold start, batch job scheduling, troubleshooting |
 | 📊 [Data Dictionary](docs/data_dictionary.md) | All node/edge properties, graph schemas |
 | 🧠 [Model Card](docs/model_card.md) | Model architecture, limitations, ethical considerations |
-| 📈 [Eval Report](docs/eval_report.md) | Evaluation metrics, PR curves, temporal analysis |
+| 📈 [Eval Report](docs/eval_report.md) | Measured test metrics, per-step PR-AUC, caveats |
 | 🎬 [Demo Notes](docs/demo_notes.md) | Live demo walkthrough & talking points |
 
 ---
 
 ## 🛡️ Security & Auth
 
-```
-┌──────────────┐     ┌──────────────┐     ┌──────────────┐
-│   Client     │────▶│   BFF        │────▶│   FastAPI    │
-│   (React)    │     │   (Express)  │     │   (Python)   │
-└──────────────┘     └──────────────┘     └──────────────┘
-                      │ JWT Auth     │     │ API Key      │
-                      │ Rate Limit   │     │ Pydantic     │
-                      │ Helmet.js    │     │ CORS         │
-                      │ HTTPS Only   │     │ Validation   │
-```
+FastAPI requires an `X-API-Key` header (constant-time comparison), validates inputs with Pydantic, uses parameterised Cypher, allows CORS from `http://localhost:3000` only. There is no BFF, JWT or effective rate limiting in this repo (slowapi middleware is configured but throttled 0 of 105 test requests). 
 
 ---
 
@@ -460,13 +448,13 @@ This project is for **research and portfolio demonstration purposes only**.
 
 <br/>
 
-![Contributors](https://img.shields.io/github/contributors/SKYLINE217/On-Chain-Fraud-Detection-System?style=for-the-badge&color=4D6AF5&label=Contributors)
-![Commits](https://img.shields.io/github/commit-activity/t/SKYLINE217/On-Chain-Fraud-Detection-System?style=for-the-badge&color=00D4AA&label=Total%20Commits)
+![Contributors](https://img.shields.io/github/contributors/RaajitSingh1306/On-Chain-Fraud-Detection-System?style=for-the-badge&color=4D6AF5&label=Contributors)
+![Commits](https://img.shields.io/github/commit-activity/t/RaajitSingh1306/On-Chain-Fraud-Detection-System?style=for-the-badge&color=00D4AA&label=Total%20Commits)
 
 <br/>
 
-![Stars](https://img.shields.io/github/stars/SKYLINE217/On-Chain-Fraud-Detection-System?style=social)
-![Forks](https://img.shields.io/github/forks/SKYLINE217/On-Chain-Fraud-Detection-System?style=social)
-![Watchers](https://img.shields.io/github/watchers/SKYLINE217/On-Chain-Fraud-Detection-System?style=social)
+![Stars](https://img.shields.io/github/stars/RaajitSingh1306/On-Chain-Fraud-Detection-System?style=social)
+![Forks](https://img.shields.io/github/forks/RaajitSingh1306/On-Chain-Fraud-Detection-System?style=social)
+![Watchers](https://img.shields.io/github/watchers/RaajitSingh1306/On-Chain-Fraud-Detection-System?style=social)
 
 </div>

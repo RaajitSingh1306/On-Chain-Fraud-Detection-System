@@ -18,7 +18,7 @@ def build_gnn_explainer(model: torch.nn.Module) -> Explainer:
         model_config=dict(
             mode="multiclass_classification",
             task_level="node",
-            return_type="log_probs",
+            return_type="raw",
         ),
     )
 

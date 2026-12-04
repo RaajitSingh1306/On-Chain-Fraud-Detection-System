@@ -14,6 +14,7 @@ except ImportError:
     async def verify_api_key(): pass
 
 from api.models.requests import BatchScoreRequest
+from api.txid import parse_tx_id
 
 router = APIRouter(dependencies=[Depends(verify_api_key)])
 
@@ -41,9 +42,13 @@ async def batch_score(
                        t.predicted_label AS predicted_label,
                        t.confidence AS confidence
                 """,
-                addresses=addresses
+                addresses=[parse_tx_id(a) for a in addresses if parse_tx_id(a) is not None]
             )
-            records = [r.data() async for r in result]
+            records = []
+            async for r in result:
+                d = r.data()
+                d["address"] = str(d["address"])
+                records.append(d)
 
     found = {r.get("address") for r in records}
     for addr in addresses:

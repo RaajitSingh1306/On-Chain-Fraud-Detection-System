@@ -29,6 +29,7 @@ from src.explain.shap_explainer import build_kernel_explainer, compute_shap_for_
 from src.explain.rationale import generate_rationale
 from src.features.build_pyg import load_pyg_data, FEATURE_COLS
 from src.serving.score_batch import load_model_from_config
+from api.txid import require_tx_id
 
 router = APIRouter(dependencies=[Depends(verify_api_key)])
 
@@ -82,7 +83,16 @@ async def explain_address(address: AddressParam, driver: AsyncDriver = Depends(g
     Expected latency: 5–15s. Always includes latency_warning in response.
     NOT cached — instance-specific.
     """
-    await _lazy_load()
+    tx_id = require_tx_id(address)
+    try:
+        await _lazy_load()
+    except FileNotFoundError as e:
+        raise HTTPException(status_code=503, detail=f"Model artifacts missing: {e}")
+    if _shap_tree_explainer is None:
+        raise HTTPException(
+            status_code=503,
+            detail="checkpoints/xgb_baseline.pkl missing; run scripts/save_xgb_baseline.py",
+        )
 
     if address not in _txid_to_idx:
         raise HTTPException(status_code=404, detail=f"Address not found: {address}")
@@ -117,37 +127,27 @@ async def explain_address(address: AddressParam, driver: AsyncDriver = Depends(g
                        neighbor.predicted_label AS label
                 LIMIT 10
                 """,
-                address=address
+                address=tx_id
             )
-            neighbors = [r.data() async for r in result]
+            neighbors = [
+                {"neighbor_id": str(r["neighbor_id"]), "label": r["label"]}
+                async for r in result
+            ]
 
     edge_idx = _data.edge_index
-    incident_mask = (edge_idx[0] == node_idx) | (edge_idx[1] == node_idx)
-    incident_edge_indices = incident_mask.nonzero(as_tuple=True)[0]
-    top_k_edge_map = {
-        i.item(): gnn_result["top_edge_values"][j]
-        for j, i in enumerate(gnn_result["top_edge_indices"][:3])
-        if i.item() in incident_edge_indices.tolist()
-    }
 
     edge_mask_top = []
-    for j, n in enumerate(neighbors[:3]):
+    edge_mask_full = gnn_result["edge_mask"]
+    for n in neighbors[:3]:
         importance = 0.0
         neighbor_idx = _txid_to_idx.get(n["neighbor_id"])
         if neighbor_idx is not None:
-
-            mask = ((edge_idx[0] == node_idx) & (edge_idx[1] == neighbor_idx)) |                   ((edge_idx[1] == node_idx) & (edge_idx[0] == neighbor_idx))
-            matched = mask.nonzero(as_tuple=True)[0]
-            if len(matched) > 0:
-
-                try:
-
-                    idx_in_top = (gnn_result["top_edge_indices"] == matched[0]).nonzero(as_tuple=True)[0]
-                    if len(idx_in_top) > 0:
-                        importance = gnn_result["top_edge_values"][idx_in_top[0].item()].item()
-                except Exception:
-                    pass
-        edge_mask_top.append((n["neighbor_id"], importance, n.get("label", "unknown")))
+            mask = ((edge_idx[0] == node_idx) & (edge_idx[1] == neighbor_idx)) | (
+                (edge_idx[1] == node_idx) & (edge_idx[0] == neighbor_idx)
+            )
+            if bool(mask.any()):
+                importance = float(edge_mask_full[mask].max())
+        edge_mask_top.append((n["neighbor_id"], importance, n.get("label") or "unknown"))
 
     import torch.nn.functional as F
     with torch.no_grad():
@@ -167,13 +167,8 @@ async def explain_address(address: AddressParam, driver: AsyncDriver = Depends(g
                 {"node_id": address, "importance_score": 1.0}  
             ],
             "important_edges": [
-                {
-                    "src": address,
-                    "dst": n["neighbor_id"],
-                    "importance_score": gnn_result["top_edge_values"][i]
-                    if i < len(gnn_result["top_edge_values"]) else 0.0
-                }
-                for i, n in enumerate(neighbors[:3])
+                {"src": address, "dst": nid, "importance_score": imp}
+                for nid, imp, _lbl in edge_mask_top
             ],
         },
         "rationale": rationale,

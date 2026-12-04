@@ -1,37 +1,22 @@
-# Demo Script (approx. 5 min)
+# Demo Notes
 
-## 1. Overview Tab (30s)
-- Open `http://localhost:3000`
-- Show headline metrics: total wallets, high-risk count, last scored timestamp
-- Point out risk distribution histogram — 94% low risk, 1.4% high risk
-- Disclaimer banner visible
+What can be shown honestly, in order of evidence.
 
-## 2. Wallet Lookup (90s)
-- Search for a known high-risk address (use one from `tests/integration_addresses.json`)
-- Show: red RiskGauge, ILLICIT badge, confidence %, community ID
-- Show SHAP bar chart: top features in red (positive push toward illicit)
-- Click "Explain This Wallet"
-- Wait 5-15s (explain spinner visible)
-- Show GraphCanvas: red nodes = illicit neighbors, edge widths = importance
-- Read rationale aloud
+## 1. Evaluation (about 3 min) - measured
+- Open `docs/eval_report.md`. Setup: temporal split (train 1-34, val 35-39, test 40-49), threshold chosen on validation, bootstrap intervals on PR-AUC.
+- Read the numbers from the report, not from memory. Points to make:
+  - Tree models on the raw features beat GraphSAGE on test PR-AUC.
+  - Every model degrades sharply after the dark-market shutdown (time step 43); see the per-step table.
+  - One GraphSAGE configuration was run, with no hyperparameter sweep, so this does not show that no GNN can win.
 
-## 3. Cluster Explorer (60s)
-- Navigate to `/clusters`
-- Sort by `avg_risk` — show top community
-- Click "View" → slide-in drawer with 20 highest-risk wallets
-- Click "View in Wallet Lookup" for one wallet
+## 2. API (about 2 min) - needs Neo4j loaded and scored
+- Start the stack per `docs/runbook.md`; open http://localhost:8000/docs (only when `ENV` is not `production`).
+- Call `/wallet/{txId}`, `/wallet/{txId}/subgraph`, `/wallet/path/find`, `/cluster/list`. Ids are integer txIds.
+- Say plainly: the API tests use a fake Neo4j; latency was not measured.
 
-## 4. Transaction Path (60s)
-- Navigate to `/path`
-- Enter two addresses (use known connected pair)
-- Show shortest path: 4 hops, colored by risk
+## 3. Dashboard - prototype only
+- `frontend/client` shows the intended UI. Its data is static and placeholder; it does not call the API. Do not present any number on those pages as a result.
+- The admin pages Batch Job Manager, Feature Audit and Load Test Results are stubs.
 
-## 5. Admin Dashboard (60s)
-- Navigate to `/admin/login`
-- Login with admin credentials
-- Show System Health: all services green, latency chart
-- Show Model Registry: deployed model stats, PR curve overlay
-- Show Batch Job Manager: last run timestamp, log viewer
-
-## 6. Close
-- *"This is a research demonstration — not for regulatory use"*
+## Close
+"Research demonstration, not for regulatory use."

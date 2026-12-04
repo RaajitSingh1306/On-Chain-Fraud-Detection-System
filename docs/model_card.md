@@ -41,7 +41,7 @@ No trained checkpoint is committed; `checkpoints/model_config.json` records the 
 - All txIds are anonymized hashes — no personally identifiable information.
 
 ## Training Details
-See `checkpoints/model_config.json` for exact hyperparameters and Weights & Biases run ID.
+See `checkpoints/model_config.json` for the architecture settings (no experiment-tracking run is recorded).
 
 ---
 

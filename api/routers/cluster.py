@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, Path, Query
+from fastapi import APIRouter, Depends, HTTPException, Path, Query
 from typing import Annotated, Literal
 from api.deps import get_neo4j_driver
 from api.middleware.auth import verify_api_key
@@ -49,7 +49,7 @@ async def get_cluster(
             """,
             cid=cluster_id
         )
-        wallets = [r.data() async for r in result]
+        wallets = [{**r.data(), "txId": str(r["txId"])} async for r in result]
 
     async with driver.session() as session:
         summary = await session.run(
@@ -61,5 +61,8 @@ async def get_cluster(
             cid=cluster_id
         )
         stats = (await summary.single()).data()
+
+    if not stats["size"]:
+        raise HTTPException(status_code=404, detail=f"Cluster not found: {cluster_id}")
 
     return {"communityId": cluster_id, **stats, "wallets": wallets}

@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, Path
+from fastapi import APIRouter, Depends, HTTPException, Path, Query
 from typing import Annotated
 from neo4j import AsyncDriver
 from redis.asyncio import Redis
@@ -7,6 +7,7 @@ import hashlib
 
 from api.deps import get_neo4j_driver, get_redis
 from api.middleware.auth import verify_api_key
+from api.txid import require_tx_id
 from api.models.responses import WalletResponse, SubgraphResponse, PathResponse
 
 router = APIRouter(dependencies=[Depends(verify_api_key)])
@@ -16,6 +17,11 @@ AddressParam = Annotated[
     Path(pattern=r'^[a-zA-Z0-9_\-]{1,100}$', description="Transaction address")
 ]
 
+QueryAddress = Annotated[
+    str,
+    Query(pattern=r'^[a-zA-Z0-9_\-]{1,100}$', description="Transaction id")
+]
+
 @router.get("/{address}", response_model=WalletResponse)
 async def get_wallet(
     address: AddressParam,
@@ -23,6 +29,7 @@ async def get_wallet(
     redis: Redis = Depends(get_redis),
 ):
 
+    tx_id = require_tx_id(address)
     cache_key = f"v2:score:{hashlib.sha256(address.encode()).hexdigest()[:16]}:{address}"
     cached = await redis.get(cache_key)
     if cached:
@@ -36,7 +43,7 @@ async def get_wallet(
                    t.predicted_label AS predicted_label, t.confidence AS confidence,
                    t.timeStep AS timeStep, t.communityId AS communityId
             """,
-            address=address
+            address=tx_id
         )
         record = await result.single()
 
@@ -44,6 +51,7 @@ async def get_wallet(
         raise HTTPException(status_code=404, detail=f"Address not found: {address}")
 
     payload = dict(record)
+    payload["address"] = str(payload["address"])
 
     if payload.get("risk_score") is None:
         payload["risk_score"] = 0.0
@@ -61,7 +69,8 @@ async def get_subgraph(
     hops: int = 2,
     driver: AsyncDriver = Depends(get_neo4j_driver),
 ):
-    safe_hops = min(hops, 2)  
+    tx_id = require_tx_id(address)
+    safe_hops = max(1, min(hops, 2))  
 
     async with driver.session() as session:
         result = await session.run(
@@ -75,7 +84,7 @@ async def get_subgraph(
             YIELD nodes, relationships
             RETURN nodes, relationships
             """,
-            address=address,
+            address=tx_id,
             max_level=safe_hops,
         )
         record = await result.single()
@@ -85,16 +94,16 @@ async def get_subgraph(
 
     nodes = [
         {
-            "id": n["txId"],
+            "id": str(n["txId"]),
             "risk_score": n.get("risk_score", 0.0) or 0.0,
             "predicted_label": n.get("predicted_label", "unknown") or "unknown",
-            "communityId": n.get("communityId", -1) or -1,
+            "communityId": -1 if n.get("communityId") is None else n.get("communityId"),
             "timeStep": n.get("timeStep", 0) or 0,
         }
         for n in record["nodes"][:200]  
     ]
     edges = [
-        {"src": r.start_node["txId"], "dst": r.end_node["txId"]}
+        {"src": str(r.start_node["txId"]), "dst": str(r.end_node["txId"])}
         for r in record["relationships"]
     ]
 
@@ -108,19 +117,21 @@ async def get_subgraph(
 
 @router.get("/path/find", response_model=PathResponse)
 async def get_path(
-    src: AddressParam,
-    dst: AddressParam,
+    src: QueryAddress,
+    dst: QueryAddress,
     max_hops: int = 10,
     driver: AsyncDriver = Depends(get_neo4j_driver),
 ):
     """Shortest path between two addresses (Cypher shortestPath)."""
-    safe_max = min(max_hops, 10)
+    safe_max = max(1, min(max_hops, 10))
+    src_id = require_tx_id(src)
+    dst_id = require_tx_id(dst)
 
     async with driver.session() as session:
         result = await session.run(
             """
             MATCH (src:Transaction {txId: $src}), (dst:Transaction {txId: $dst})
-            MATCH path = shortestPath((src)-[:FLOWS_TO*1..$safe_max]->(dst))
+            MATCH path = shortestPath((src)-[:FLOWS_TO*1..__MAX_HOPS__]->(dst))
             RETURN [n IN nodes(path) | {
                 id: n.txId,
                 risk_score: n.risk_score,
@@ -128,8 +139,8 @@ async def get_path(
                 timeStep: n.timeStep
             }] AS path_nodes,
             length(path) AS hops
-            """,
-            src=src, dst=dst, safe_max=safe_max
+            """.replace("__MAX_HOPS__", str(safe_max)),
+            src=src_id, dst=dst_id
         )
         record = await result.single()
 
@@ -140,6 +151,6 @@ async def get_path(
         "src": src,
         "dst": dst,
         "found": True,
-        "path_nodes": record["path_nodes"],
+        "path_nodes": [{**n, "id": str(n["id"])} for n in record["path_nodes"]],
         "hops": record["hops"],
     }

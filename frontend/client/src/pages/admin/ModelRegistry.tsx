@@ -11,15 +11,15 @@ export default function ModelRegistry() {
           ★ DEPLOYED
         </div>
         <h2 className="text-xl font-bold mb-1">GraphSAGE</h2>
-        <div className="font-mono text-sm text-[var(--color-text-secondary)] mb-4">Checkpoint: best_model.pt · 2.3MB</div>
+        <div className="font-mono text-sm text-[var(--color-text-secondary)] mb-4">Checkpoint: best_model.pt (not committed)</div>
         
         <div className="grid grid-cols-3 gap-4 font-mono text-sm">
           <div>Layers: <span className="text-[var(--color-text-primary)]">3</span></div>
           <div>Hidden dim: <span className="text-[var(--color-text-primary)]">128</span></div>
           <div>Dropout: <span className="text-[var(--color-text-primary)]">0.3</span></div>
-          <div>PR-AUC: <span className="text-[var(--color-text-primary)]">0.892</span></div>
-          <div>F1: <span className="text-[var(--color-text-primary)]">0.781</span></div>
-          <div>Scored: <span className="text-[var(--color-text-primary)]">2026-07-27</span></div>
+          <div>PR-AUC: <span className="text-[var(--color-text-primary)]">n/a (see docs/eval_report.md)</span></div>
+          <div>F1: <span className="text-[var(--color-text-primary)]">n/a</span></div>
+          <div>Scored: <span className="text-[var(--color-text-primary)]">n/a</span></div>
         </div>
       </div>
     </div>

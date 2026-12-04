@@ -28,10 +28,9 @@ export default function SystemHealth() {
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-        <MetricCard label="FastAPI" value="HEALTHY" status="success" subtext="p95: 234ms | Uptime: 99%" />
+        <MetricCard label="FastAPI" value="HEALTHY" status="success" subtext="static demo value" />
         <MetricCard label="Neo4j" value="HEALTHY" status="success" subtext="Nodes: 203,769 | Edges: 234,355" />
-        <MetricCard label="Redis" value="HEALTHY" status="success" subtext="Hit rate: 73% | Keys: 8,423" />
-        <MetricCard label="BFF" value="UP" status="success" subtext="v1.0.0" />
+        <MetricCard label="Redis" value="HEALTHY" status="success" subtext="static demo value" />
       </div>
 
       <div className="bg-[var(--color-bg-surface)] border border-[var(--color-border)] rounded-md p-6 shadow-card">
