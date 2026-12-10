@@ -5,7 +5,7 @@
 
 <!-- Animated Typing SVG -->
 <a href="https://github.com/RaajitSingh1306/On-Chain-Fraud-Detection-System">
-  <img src="https://readme-typing-svg.demolab.com?font=JetBrains+Mono&weight=600&size=22&duration=3000&pause=1000&color=4D6AF5&center=true&vCenter=true&multiline=true&repeat=true&width=700&height=80&lines=Real-time+Graph-Based+Fraud+Detection;203K+Transactions+%E2%80%A2+234K+Edges+%E2%80%A2+49+Timesteps;GraphSAGE+%7C+GAT+%7C+GNNExplainer+%7C+SHAP" alt="Typing SVG" />
+  <img src="https://readme-typing-svg.demolab.com?font=JetBrains+Mono&weight=600&size=22&duration=3000&pause=1000&color=4D6AF5&center=true&vCenter=true&multiline=true&repeat=true&width=700&height=80&lines=Temporal+Graph+Fraud+Detection;203K+Transactions+%E2%80%A2+234K+Edges+%E2%80%A2+49+Timesteps;GraphSAGE+%7C+XGBoost+%7C+Random+Forest+%7C+SHAP" alt="Typing SVG" />
 </a>
 
 <br/>
@@ -302,75 +302,34 @@ On-Chain-Fraud-Detection-System/
 | Method | Endpoint | Description | Cache |
 |:---:|:---|:---|:---:|
 | `GET` | `/wallet/{address}` | Risk score + metadata lookup | ✅ Redis |
-| `GET` | `/wallet/{address}/subgraph` | 2-hop neighborhood (max 200 nodes) | ✅ Redis |
+| `GET` | `/wallet/{address}/subgraph` | 2-hop neighborhood (max 200 nodes) | ❌ |
 | `GET` | `/wallet/path/find?src=...&dst=...` | Shortest path between addresses (≤10 hops) | ❌ |
-| `GET` | `/cluster/list` | Top communities ranked by avg risk | ✅ Redis |
-| `GET` | `/cluster/{id}` | Community detail with top 20 wallets | ✅ Redis |
+| `GET` | `/cluster/list` | Top communities ranked by avg risk | ❌ |
+| `GET` | `/cluster/{id}` | Community detail with top 20 wallets | ❌ |
 | `POST` | `/explain/{address}` | GNNExplainer subgraph + SHAP attribution | ❌ |
 | `GET` | `/health` | Liveness probe (Neo4j + Redis connectivity) | ❌ |
 
 </div>
 
-<details>
-<summary><b>📡 Example: Wallet Risk Lookup</b></summary>
-
-```bash
-curl -H "X-API-Key: $API_KEY" http://localhost:8000/wallet/<txId>
-
-# Response:
-{
-  "address": "<txId>",
-  "risk_score": 0.87,
-  "predicted_label": "illicit",
-  "confidence": 0.873,
-  "community_id": 1847,
-  "time_step": 42,
-  "top_features": [
-    {"feature": "burst_score", "shap_value": 0.342},
-    {"feature": "tx_freq", "shap_value": 0.221}
-  ]
-}
-```
-
-</details>
-
-<details>
-<summary><b>🧠 Example: GNNExplainer</b></summary>
-
-```bash
-curl -X POST -H "X-API-Key: $API_KEY" http://localhost:8000/explain/<txId>
-
-# Response:
-{
-  "target_node": "<txId>",
-  "subgraph": {
-    "nodes": [...],
-    "edges": [...],
-    "importance_scores": [...]
-  },
-  "rationale": "Flagged due to: High burst_score (8.7, +0.342 SHAP); Connected to 2 illicit nodes in community #1847."
-}
-```
-
-</details>
-
 ---
 
-## 📊 Key Metrics
+## 📊 Measured Temporal-Split Results (Steps 40–49)
 
-<div align="center">
+From [docs/eval_report.md](docs/eval_report.md) (`scripts/eval_elliptic.py`, train ≤34 / val 35–39 / test 40–49, 165 raw features):
 
-| Metric | Target | Status |
-|:---|:---|:---:|
-| **Primary Metric** | PR-AUC (illicit class) | 🎯 |
-| **Temporal Split** | Train ≤34 / Val 35–39 / Test ≥40 | ✅ |
-| **Latency / scale** | Design targets only (p50 <500ms cached, p95 <5s, 10M edges) | not measured |
-| **Feature Dimensions** | 165 raw features evaluated (graph features not used) | ✅ |
+| Model | Test PR-AUC | F1 | Precision | Recall | Val PR-AUC | PR-AUC steps ≤42 | PR-AUC steps >42 |
+|:---|---:|---:|---:|---:|---:|---:|---:|
+| LR[local] | 0.155 [0.140, 0.170] | 0.368 | 0.263 | 0.616 | 0.323 | 0.383 | 0.034 |
+| RF[local] | 0.659 [0.622, 0.690] | 0.696 | 0.920 | 0.560 | 0.951 | 0.878 | 0.031 |
+| XGB[local] | 0.652 [0.615, 0.685] | 0.671 | 0.925 | 0.527 | 0.956 | 0.870 | 0.042 |
+| LR[all] | 0.236 [0.214, 0.266] | 0.345 | 0.271 | 0.473 | 0.563 | 0.537 | 0.056 |
+| RF[all] | 0.669 [0.632, 0.699] | 0.715 | 0.914 | 0.586 | 0.957 | 0.881 | 0.047 |
+| **XGB[all]** | **0.670** [0.632, 0.701] | **0.717** | 0.906 | 0.593 | 0.962 | 0.884 | 0.041 |
+| GraphSAGE2L[local] (3 seeds) | 0.562 ± 0.007 | 0.552 | 0.562 | 0.543 | 0.832 | 0.786 | 0.031 |
+| GraphSAGE3L[all] (3 seeds) | 0.491 ± 0.011 | 0.519 | 0.686 | 0.417 | 0.803 | 0.705 | 0.044 |
 
-</div>
-
-> [!IMPORTANT]
-> ROC-AUC is optimistic under ~2% class imbalance. This project always reports **PR-AUC** alongside ROC-AUC for honest evaluation. See the full [Eval Report](docs/eval_report.md) for details.
+- All models collapse from **time step 43** onward (dark-market shutdown; PR-AUC drops below `0.05`).
+- Tree baselines outperform the GraphSAGE configurations tested here. See [docs/eval_report.md](docs/eval_report.md) for per-step breakdowns and caveats.
 
 ---
 
@@ -417,44 +376,6 @@ This project is for **research and portfolio demonstration purposes only**.
 
 <br/>
 
-### 👥 Built with 🧠 & ☕ by
-
-<table>
-<tr>
-<td align="center" width="50%">
-<a href="https://github.com/SKYLINE217">
-<img src="https://github.com/SKYLINE217.png" width="120" height="120" style="border-radius:50%" alt="SKYLINE217"/>
-<br/>
-<sub><b>🚀 SKYLINE217</b></sub>
-</a>
-<br/><br/>
-<a href="https://github.com/SKYLINE217"><img src="https://img.shields.io/badge/-SKYLINE217-181717?style=flat-square&logo=github&logoColor=white" /></a>
-<br/>
-<sub>ML Pipeline • GNN Models • API Architecture • DevOps</sub>
-</td>
-<td align="center" width="50%">
-<a href="https://github.com/RaajitSingh1306">
-<img src="https://github.com/RaajitSingh1306.png" width="120" height="120" style="border-radius:50%" alt="RaajitSingh1306"/>
-<br/>
-<sub><b>🚀 RaajitSingh1306</b></sub>
-</a>
-<br/><br/>
-<a href="https://github.com/RaajitSingh1306"><img src="https://img.shields.io/badge/-RaajitSingh1306-181717?style=flat-square&logo=github&logoColor=white" /></a>
-<br/>
-<sub>React Dashboard • Graph Viz • Feature Engineering • Testing</sub>
-</td>
-</tr>
-</table>
-
-<br/>
-
-![Contributors](https://img.shields.io/github/contributors/RaajitSingh1306/On-Chain-Fraud-Detection-System?style=for-the-badge&color=4D6AF5&label=Contributors)
-![Commits](https://img.shields.io/github/commit-activity/t/RaajitSingh1306/On-Chain-Fraud-Detection-System?style=for-the-badge&color=00D4AA&label=Total%20Commits)
-
-<br/>
-
-![Stars](https://img.shields.io/github/stars/RaajitSingh1306/On-Chain-Fraud-Detection-System?style=social)
-![Forks](https://img.shields.io/github/forks/RaajitSingh1306/On-Chain-Fraud-Detection-System?style=social)
-![Watchers](https://img.shields.io/github/watchers/RaajitSingh1306/On-Chain-Fraud-Detection-System?style=social)
+Originally built as a collaborative project; this fork is my personal continuation and experiment.
 
 </div>

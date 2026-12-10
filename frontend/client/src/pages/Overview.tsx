@@ -73,7 +73,7 @@ export default function Overview() {
         <div className="relative z-10 space-y-2 mb-8">
           <h1 className="text-h1 font-bold">System Overview</h1>
           <p className="text-secondary text-body max-w-2xl">
-            Real-time insights from the GraphSAGE fraud detection system. Inspecting transaction typologies across the Ethereum network.
+            Temporal-split evaluation on the Elliptic Bitcoin transaction graph (steps 40–49). Static UI prototype.
           </p>
         </div>
 
@@ -100,13 +100,13 @@ export default function Overview() {
         {}
         <div className="lg:col-span-5 flex flex-col gap-4">
           <div className="grid grid-cols-2 gap-4">
-            <MetricCard label="PR-AUC" value="0.892" />
-            <MetricCard label="F1 Score" value="0.781" />
-            <MetricCard label="Precision" value="0.914" />
-            <MetricCard label="Recall" value="0.682" />
+            <MetricCard label="PR-AUC" value="0.562" />
+            <MetricCard label="F1 Score" value="0.552" />
+            <MetricCard label="Precision" value="0.562" />
+            <MetricCard label="Recall" value="0.543" />
           </div>
           <div className="text-caption text-secondary mt-2 px-1">
-            Model: GraphSAGE · Test steps 40–49
+            Model: GraphSAGE-2L (local features) · Test steps 40–49 (docs/eval_report.md)
           </div>
         </div>
       </div>
