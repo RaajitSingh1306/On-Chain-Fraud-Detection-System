@@ -46,5 +46,5 @@ if __name__ == "__main__":
     n_edges = 9_765_645  
     print(f"Creating {n_edges} synthetic edges between {len(txids)} nodes...")
     create_synthetic_edges(driver, txids, n_edges=n_edges)
-    print("Done. Note SYNTHETIC_FLOW edges in docs/runbook.md.")
+    print("Done. Note SYNTHETIC_FLOW edges in README.md.")
     driver.close()

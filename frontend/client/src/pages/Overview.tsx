@@ -106,7 +106,7 @@ export default function Overview() {
             <MetricCard label="Recall" value="0.543" />
           </div>
           <div className="text-caption text-secondary mt-2 px-1">
-            Model: GraphSAGE-2L (local features) · Test steps 40–49 (docs/eval_report.md)
+            Model: GraphSAGE-2L (local features) · Test steps 40–49 (README.md)
           </div>
         </div>
       </div>

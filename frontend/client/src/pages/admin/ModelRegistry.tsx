@@ -17,7 +17,7 @@ export default function ModelRegistry() {
           <div>Layers: <span className="text-[var(--color-text-primary)]">3</span></div>
           <div>Hidden dim: <span className="text-[var(--color-text-primary)]">128</span></div>
           <div>Dropout: <span className="text-[var(--color-text-primary)]">0.3</span></div>
-          <div>PR-AUC: <span className="text-[var(--color-text-primary)]">n/a (see docs/eval_report.md)</span></div>
+          <div>PR-AUC: <span className="text-[var(--color-text-primary)]">n/a (see README.md)</span></div>
           <div>F1: <span className="text-[var(--color-text-primary)]">n/a</span></div>
           <div>Scored: <span className="text-[var(--color-text-primary)]">n/a</span></div>
         </div>

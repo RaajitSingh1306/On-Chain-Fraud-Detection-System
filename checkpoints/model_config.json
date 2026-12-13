@@ -178,5 +178,5 @@
     "illicit": 1,
     "unknown": -1
   },
-  "_note": "Architecture only; no trained checkpoint is committed. Evaluated models use the 165 raw features (f2-f166); see docs/eval_report.md."
+  "_note": "Architecture only; no trained checkpoint is committed. Evaluated models use the 165 raw features (f2-f166); see README.md."
 }

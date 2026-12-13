@@ -23,11 +23,11 @@
 <br/>
 
 <!-- Badges Row 2 — Quick Links -->
-[![Architecture](https://img.shields.io/badge/📐_Architecture-Docs-4D6AF5?style=flat-square)](docs/architecture.md)
-[![Runbook](https://img.shields.io/badge/📖_Runbook-Guide-00D4AA?style=flat-square)](docs/runbook.md)
-[![Data Dictionary](https://img.shields.io/badge/📊_Data-Dictionary-FF6B6B?style=flat-square)](docs/data_dictionary.md)
-[![Model Card](https://img.shields.io/badge/🧠_Model-Card-9333EA?style=flat-square)](docs/model_card.md)
-[![Eval Report](https://img.shields.io/badge/📈_Eval-Report-F59E0B?style=flat-square)](docs/eval_report.md)
+[![Architecture](https://img.shields.io/badge/📐_Architecture-Section-4D6AF5?style=flat-square)](#️-architecture)
+[![Runbook](https://img.shields.io/badge/📖_Runbook-Section-00D4AA?style=flat-square)](#️-operations-runbook--demo-guide)
+[![Data Dictionary](https://img.shields.io/badge/📊_Data-Dictionary-FF6B6B?style=flat-square)](#️-data-dictionary)
+[![Model Card](https://img.shields.io/badge/🧠_Model-Card-9333EA?style=flat-square)](#️-model-card)
+[![Eval Report](https://img.shields.io/badge/📈_Eval-Report-F59E0B?style=flat-square)](#️-measured-temporal-split-results-steps-4049)
 
 </div>
 
@@ -37,9 +37,9 @@
 > **Compliance Disclaimer** — This system is a **research and portfolio demonstration only**. It is NOT a certified AML/CFT compliance tool, a regulated financial product, or a legally defensible fraud-detection system. It must not be used for regulatory reporting, enforcement decisions, or any purpose requiring compliance with financial regulations (BSA, FinCEN, EU AMLD, or equivalent). The authors disclaim all liability for any such use.
 
 > [!NOTE]
-> **Scope and status.** Measured results (temporal-split evaluation of LR, RF, XGBoost and GraphSAGE on the 165 raw Elliptic features) come from `scripts/eval_elliptic.py` and are in `docs/eval_report.md`. The Neo4j/Redis/FastAPI/React layer is a serving demonstration: no trained checkpoint is committed, its scores have not been validated against those results, and its latency and scale figures are design targets, not measurements. In the API, "wallet" and "address" mean Elliptic transaction IDs (numeric), not blockchain addresses.
+> **Scope and status.** Measured results (temporal-split evaluation of LR, RF, XGBoost and GraphSAGE on the 165 raw Elliptic features) come from `scripts/eval_elliptic.py` and are reported below. The Neo4j/Redis/FastAPI/React layer is a serving demonstration: no trained checkpoint is committed, its scores have not been validated against those results, and its latency and scale figures (`p50 <500 ms` cached, `p95 <5 s`) are design targets, not measurements. In the API, "wallet" and "address" mean Elliptic transaction IDs (numeric), not blockchain addresses.
 >
-> **Frontend and API status.** The React pages in `frontend/client` are a UI prototype: they use static placeholder data and do not call the API. The API is covered by `tests/unit/test_api*.py` (fake Neo4j and Redis) and was smoke-tested against a live Neo4j 5 (APOC 5.26, GDS 2.13) with the full Elliptic graph loaded and nodes unscored. Training, batch scoring, `/explain` and the Docker `fastapi` image were not run.
+> **Frontend and API status.** The React pages in `frontend/client` (built with React 18, TypeScript, and Vite) are a UI prototype: they use static placeholder data and do not call the API. The API is covered by `tests/unit/test_api*.py` (fake Neo4j and Redis) and was smoke-tested against a live Neo4j 5 (APOC 5.26, GDS 2.13) with the full Elliptic graph loaded and nodes unscored. Training (`scripts/run_gnn_training.py`, a separate path from `eval_elliptic.py`), batch scoring, `/explain` and the Docker `fastapi` image were not run.
 
 ---
 
@@ -154,9 +154,24 @@ flowchart LR
 | 🔬 **Explainability** | SHAP + GNNExplainer | Per-node feature attribution, subgraph explanations |
 | 🚀 **API** | FastAPI + Pydantic v2 | Type-safe ML inference endpoints |
 | 🎨 **Dashboard** | React 18 + Vite | Interactive graph viz (Sigma.js), analytics (Recharts) |
-| 🐳 **Orchestration** | Docker Compose | Full-stack containerized deployment |
+| 🐳 **Orchestration** | Docker Compose | Full-stack containerized deployment (`neo4j`, `redis`, `fastapi`, `dashboard`, `batch-job`) |
 
 </div>
+
+### End-to-End Data Flow & Design Decisions
+
+1. **ETL (`src/etl/load_neo4j.py`)**: Loads Elliptic CSVs into Neo4j (`Transaction` nodes, `FLOWS_TO` edges). `txId` is stored as an **integer** (API string IDs are converted to integers; non-numeric IDs return `404`).
+2. **Features & Graph (`src/features/engineer.py`, `src/features/build_pyg.py`)**: Exports `data/processed/features_combined.parquet` and constructs the PyG `Data` object with temporal step masks.
+3. **Training (`scripts/run_gnn_training.py`, `scripts/save_xgb_baseline.py`)**: Writes `checkpoints/best_model.pt` and `checkpoints/xgb_baseline.pkl` (SHAP baseline for `/explain`).
+4. **Batch Scoring (`src/serving/score_batch.py`)**: Writes `risk_score`, `predicted_label`, `confidence`, and 128-d `embedding` back to Neo4j and flushes Redis.
+5. **Serving (`api/`)**: FastAPI (`127.0.0.1:8000`) reads pre-scored properties from Neo4j (with 1-hour Redis caching on `/wallet/{address}`); only `POST /explain/{address}` runs the model on demand.
+
+| Design Decision | Choice | Rationale |
+|:---|:---|:---|
+| **Temporal Split** | Train steps 1–34, val 35–39, test 40–49 | Prevents temporal look-ahead leakage |
+| **Primary Metric** | PR-AUC on the illicit class | Only ~2% of all nodes (~10% of labelled nodes) are illicit |
+| **Inductive GraphSAGE** | Trained strictly on steps ≤34 subgraph | Excludes test nodes from message passing and BatchNorm |
+| **Score Cache** | Redis (`v2:score:` prefix, 3600 s TTL) | Flushed automatically after batch scoring |
 
 ---
 
@@ -195,7 +210,7 @@ flowchart LR
 </div>
 
 > [!NOTE]
-> Measured on the temporal split (numbers in [docs/eval_report.md](docs/eval_report.md), generated from saved runs): the tree baselines outperform the GraphSAGE configurations tested here, and every model collapses after the dark-market shutdown (time step 43). An inductive-generalization advantage for GNNs is not demonstrated by this repository.
+> Measured on the temporal split (see [Measured Temporal-Split Results](#️-measured-temporal-split-results-steps-4049), generated from saved runs): the tree baselines outperform the GraphSAGE configurations tested here, and every model collapses after the dark-market shutdown (time step 43). An inductive-generalization advantage for GNNs is not demonstrated by this repository.
 
 ---
 
@@ -249,7 +264,7 @@ open http://localhost:3000
 ```
 
 > [!TIP]
-> See the full [Runbook](docs/runbook.md) for cold-start troubleshooting, batch scoring, and production deployment notes.
+> See the full [Operations Runbook & Demo Guide](#️-operations-runbook--demo-guide) below for cold-start commands, batch scoring, cache management, and troubleshooting.
 
 ---
 
@@ -279,14 +294,8 @@ On-Chain-Fraud-Detection-System/
 │   └── validate_scores.py          #   Score distribution sanity checks
 │
 ├── 🧪 tests/                       # Test Suite
+│   ├── unit/                       #   FastAPI unit tests (fake Neo4j & Redis)
 │   └── load/                       #   Locust script (no results recorded)
-│
-├── 📚 docs/                        # Documentation
-│   ├── architecture.md             #   System design + service diagram
-│   ├── runbook.md                  #   Operations guide
-│   ├── data_dictionary.md          #   Node/edge property schemas
-│   ├── model_card.md               #   Model card (limitations, biases)
-│   └── eval_report.md              #   Evaluation metrics + analysis
 │
 ├── 🐳 docker-compose.yml          # Service Orchestration
 ├── 📦 requirements.txt            # Python 3.11 dependencies
@@ -301,54 +310,173 @@ On-Chain-Fraud-Detection-System/
 
 | Method | Endpoint | Description | Cache |
 |:---:|:---|:---|:---:|
-| `GET` | `/wallet/{address}` | Risk score + metadata lookup | ✅ Redis |
-| `GET` | `/wallet/{address}/subgraph` | 2-hop neighborhood (max 200 nodes) | ❌ |
-| `GET` | `/wallet/path/find?src=...&dst=...` | Shortest path between addresses (≤10 hops) | ❌ |
+| `GET` | `/wallet/{address}` | Risk score, label, confidence, time step, community | ✅ Redis (1 h) |
+| `GET` | `/wallet/{address}/subgraph` | 2-hop neighborhood (max 200 nodes; requires APOC) | ❌ |
+| `GET` | `/wallet/path/find?src=...&dst=...` | Shortest directed path between addresses (≤10 hops) | ❌ |
 | `GET` | `/cluster/list` | Top communities ranked by avg risk | ❌ |
 | `GET` | `/cluster/{id}` | Community detail with top 20 wallets | ❌ |
-| `POST` | `/explain/{address}` | GNNExplainer subgraph + SHAP attribution | ❌ |
-| `GET` | `/health` | Liveness probe (Neo4j + Redis connectivity) | ❌ |
+| `POST` | `/score` | Batch lookup of stored scores (max 1,000 IDs) | ❌ |
+| `POST` | `/explain/{address}` | GNNExplainer subgraph + SHAP attribution (503 if checkpoints missing) | ❌ |
+| `GET` | `/health` | Public liveness probe | ❌ |
+| `GET` | `/health/detailed` | Neo4j + Redis connectivity probe (requires API key) | ❌ |
 
 </div>
 
 ---
 
-## 📊 Measured Temporal-Split Results (Steps 40–49)
+## 🗂️ Data Dictionary
 
-From [docs/eval_report.md](docs/eval_report.md) (`scripts/eval_elliptic.py`, train ≤34 / val 35–39 / test 40–49, 165 raw features):
+### Elliptic Graph & Parquet Schema (`data/processed/features_combined.parquet`, shape `203,769 × 171`)
 
-| Model | Test PR-AUC | F1 | Precision | Recall | Val PR-AUC | PR-AUC steps ≤42 | PR-AUC steps >42 |
-|:---|---:|---:|---:|---:|---:|---:|---:|
+- **Class distribution**: ~2% illicit (`"1"`), ~21% licit (`"2"`), ~77% `"unknown"` (~47,000 labelled transactions across 49 temporal snapshots; all edges connect nodes within the same time step).
+- **Raw node properties**: `txId` (anonymized transaction ID; integer in Neo4j, string in Parquet/URLs), `timeStep` (`[1, 49]`), `class` (`{"1", "2", "unknown"}`), `f1..f94` (local features; `f1` duplicates time step and is dropped during modelling), `f95..f166` (1-hop aggregated neighbor features).
+- **Engineered node features (8 columns)**:
+  - `tx_freq` (`float32`): total in+out degree (`[0, ∞)`).
+  - `amount_mean` (`float32`): mean BTC amount proxy per time step (derived from `f93`).
+  - `amount_skew` (`float32`): skewness of amounts per time step.
+  - `address_age` (`float32`): time step of first appearance (`[1, 49]`).
+  - `clustering_coeff` (`float32`, Neo4j GDS): local triangle clustering coefficient (`[0.0, 1.0]`).
+  - `burst_score` (`float32`): z-score of transaction count vs trailing average.
+  - `pageRank` (`float32`, Neo4j GDS): PageRank centrality (`[0.0, 1.0]`).
+  - `communityId` (`int`, Neo4j GDS): Louvain community ID (non-deterministic across GDS runs — always run `engineer.py` end-to-end so Parquet exports match Neo4j).
+- **Batch-scored Neo4j properties**: `risk_score` (`P(illicit) ∈ [0, 1]`), `predicted_label` (`{"illicit", "licit", "unknown"}`), `confidence` (`max(softmax) ∈ [0.5, 1.0]`), `embedding` (`float[128]`).
+- **Relationships**: `FLOWS_TO` (real directed BTC transaction flow) and `SYNTHETIC_FLOW` (random edges generated by `scripts/inflate_neo4j.py` for 10M+ scale testing only; excluded from all accuracy metrics).
+
+---
+
+## 🧠 Model Card
+
+- **Model**: GraphSAGE Fraud Classifier v1.0 (`checkpoints/model_config.json` records architecture only; no trained checkpoint is committed). Inductive PyTorch Geometric node classifier trained on labelled Elliptic transactions in time steps 1–34.
+- **Intended Use**: Portfolio and research demonstration of temporal GNN vs tabular AML modeling. **Never** for regulatory reporting, enforcement, or automated blocking without human review.
+- **Explainability Modes**: `GNNExplainer` (on-demand subgraph & feature masks), `SHAP TreeExplainer` (exact attribution on the XGBoost baseline), and `SHAP KernelExplainer` (black-box feature approximation that does not capture message-passing topology).
+- **Known Failure Modes & Ethical Caveats**:
+  1. **Post-shutdown concept drift**: All models collapse at time step 43 (dark-market shutdown).
+  2. **High-volume exchange false positives**: Legitimate exchanges resemble mixers structurally (high `tx_freq` and `burst_score`) and can be falsely flagged.
+  3. **Unknown-node neighborhood noise**: 77% of nodes are unlabelled (`unknown`); message passing across unlabelled neighbors adds boundary variance.
+  4. **Anonymized identifiers**: All `txId`s are anonymized integers with no PII; real blockchain deployment requires entity resolution / UTXO clustering.
+
+---
+
+<!-- EVAL-REPORT:START -->
+## 📈 Measured Temporal-Split Results (Steps 40–49)
+
+_Generated by `scripts/make_eval_report.py` from `results/elliptic_all`, `results/elliptic_local`. Do not edit numbers by hand._
+
+### Setup
+
+- **Dataset:** Elliptic Bitcoin transaction graph, 203,769 transactions, 234,355 edges, 49 time steps. Labelled nodes only (unknown class excluded from training and scoring).
+- **Split (by time step):** train 1-34, validation 35-39, test 40-49. All edges join transactions in the same time step.
+- **Features:** f2-f166 (f1 is the time step and is excluded): 93 local (f2-f94) and 72 aggregated one-hop (f95-f166). Graph features from Neo4j GDS (tx_freq, clustering_coeff, burst_score, pageRank) were **not** used in these runs.
+- **Threshold:** F1, precision and recall use the threshold that maximises F1 on validation, applied unchanged to test.
+- **GraphSAGE:** trained inductively on the subgraph of steps 1-34 (no test nodes in message passing or BatchNorm), standardised with train-only statistics, early stopping on validation PR-AUC. One hyperparameter set, no sweep.
+- **Primary metric:** PR-AUC on the illicit class. 95% intervals are bootstrap resamples of test transactions.
+
+### Test Results (Steps 40–49)
+
+| Model | Test PR-AUC | F1 | Precision | Recall | Val PR-AUC | PR-AUC steps <=42 | PR-AUC steps >42 |
+|---|---|---|---|---|---|---|---|
 | LR[local] | 0.155 [0.140, 0.170] | 0.368 | 0.263 | 0.616 | 0.323 | 0.383 | 0.034 |
 | RF[local] | 0.659 [0.622, 0.690] | 0.696 | 0.920 | 0.560 | 0.951 | 0.878 | 0.031 |
 | XGB[local] | 0.652 [0.615, 0.685] | 0.671 | 0.925 | 0.527 | 0.956 | 0.870 | 0.042 |
 | LR[all] | 0.236 [0.214, 0.266] | 0.345 | 0.271 | 0.473 | 0.563 | 0.537 | 0.056 |
 | RF[all] | 0.669 [0.632, 0.699] | 0.715 | 0.914 | 0.586 | 0.957 | 0.881 | 0.047 |
-| **XGB[all]** | **0.670** [0.632, 0.701] | **0.717** | 0.906 | 0.593 | 0.962 | 0.884 | 0.041 |
-| GraphSAGE2L[local] (3 seeds) | 0.562 ± 0.007 | 0.552 | 0.562 | 0.543 | 0.832 | 0.786 | 0.031 |
-| GraphSAGE3L[all] (3 seeds) | 0.491 ± 0.011 | 0.519 | 0.686 | 0.417 | 0.803 | 0.705 | 0.044 |
+| XGB[all] | 0.670 [0.632, 0.701] | 0.717 | 0.906 | 0.593 | 0.962 | 0.884 | 0.041 |
+| GraphSAGE3L[all], mean of 3 seeds | 0.491 +/- 0.011 | 0.519 | 0.686 | 0.417 | 0.803 | 0.705 | 0.044 |
+| GraphSAGE2L[local], mean of 3 seeds | 0.562 +/- 0.007 | 0.552 | 0.562 | 0.543 | 0.832 | 0.786 | 0.031 |
 
-- All models collapse from **time step 43** onward (dark-market shutdown; PR-AUC drops below `0.05`).
-- Tree baselines outperform the GraphSAGE configurations tested here. See [docs/eval_report.md](docs/eval_report.md) for per-step breakdowns and caveats.
+Per-seed GraphSAGE test PR-AUC: GraphSAGE3L[all]: 0.482, 0.489, 0.503; GraphSAGE2L[local]: 0.554, 0.567, 0.566.
+Baselines were re-run with fixed seeds in each saved run; the largest test PR-AUC difference between runs is 2.98e-07.
+
+### Per Time Step (Test)
+
+PR-AUC is n/a where a step has no illicit transactions. Steps with few illicit transactions are very noisy.
+
+| step | n | illicit | XGB[all] PR-AUC | RF[all] PR-AUC | GraphSAGE3L[all] PR-AUC (mean) | GraphSAGE2L[local] PR-AUC (mean) |
+|---|---|---|---|---|---|---|
+| 40 | 1211 | 112 | 0.768 | 0.759 | 0.600 | 0.649 |
+| 41 | 1132 | 116 | 0.966 | 0.963 | 0.637 | 0.805 |
+| 42 | 2154 | 239 | 0.893 | 0.892 | 0.809 | 0.839 |
+| 43 | 1370 | 24 | 0.040 | 0.047 | 0.032 | 0.026 |
+| 44 | 1591 | 24 | 0.038 | 0.044 | 0.033 | 0.022 |
+| 45 | 1221 | 5 | 0.013 | 0.011 | 0.010 | 0.009 |
+| 46 | 712 | 2 | 0.258 | 0.506 | 0.103 | 0.341 |
+| 47 | 846 | 22 | 0.046 | 0.041 | 0.074 | 0.036 |
+| 48 | 471 | 36 | 0.176 | 0.183 | 0.270 | 0.124 |
+| 49 | 476 | 56 | 0.227 | 0.256 | 0.124 | 0.133 |
+
+### Findings & Caveats
+
+- Best baseline on test PR-AUC: **XGB[all]** at 0.670 (validation 0.962). The validation-to-test gap is the temporal shift.
+- RF[all] first drops below 0.5 per-step PR-AUC (with at least 10 illicit transactions) at **time step 43**; the literature places the dark-market shutdown at step 43.
+- Feature set `local`: best tree (RF[local]) 0.659 vs GraphSAGE2L[local] 0.562 +/- 0.007; the GraphSAGE mean is below the lower bound of the tree's 95% interval [0.622, 0.690].
+- Feature set `all`: best tree (XGB[all]) 0.670 vs GraphSAGE3L[all] 0.491 +/- 0.011; the GraphSAGE mean is below the lower bound of the tree's 95% interval [0.632, 0.701].
+- **Caveats**: The two GraphSAGE runs differ in both depth and feature set; `src/models/sweep_config.yaml` was not run, so these results do not prove no GNN can beat trees; bootstrap CIs ignore temporal dependence; the 169-feature Neo4j GDS serving model was not evaluated; labels cover ~23% of nodes.
+
+### Reproduce Evaluation
+
+```bash
+python scripts/eval_elliptic.py --raw data/raw/elliptic_bitcoin_dataset --out results/elliptic_all --gnn --gnn-feats all --layers 3 --seeds 3
+python scripts/eval_elliptic.py --raw data/raw/elliptic_bitcoin_dataset --out results/elliptic_local --gnn --gnn-feats local --layers 2 --seeds 3
+python scripts/make_eval_report.py
+```
+<!-- EVAL-REPORT:END -->
 
 ---
 
-## 📚 Documentation
+## 🛠️ Operations Runbook & Demo Guide
 
-| Document | Description |
-|:---|:---|
-| 📐 [Architecture](docs/architecture.md) | System design, service diagram, data flow |
-| 📖 [Runbook](docs/runbook.md) | Cold start, batch job scheduling, troubleshooting |
-| 📊 [Data Dictionary](docs/data_dictionary.md) | All node/edge properties, graph schemas |
-| 🧠 [Model Card](docs/model_card.md) | Model architecture, limitations, ethical considerations |
-| 📈 [Eval Report](docs/eval_report.md) | Measured test metrics, per-step PR-AUC, caveats |
-| 🎬 [Demo Notes](docs/demo_notes.md) | Live demo walkthrough & talking points |
+### Full Cold-Start & Batch Scoring Sequence
+
+```bash
+# 1. Secrets & environment
+cp .env.example .env
+python -c "import secrets; print(secrets.token_hex(32))"   # use for API_KEY / passwords
+
+# 2. Start Neo4j 5 (APOC + GDS) and Redis 7
+docker compose up neo4j redis -d
+
+# 3. Download dataset (requires Kaggle credentials)
+bash scripts/download_elliptic.sh                          # Windows: .\scripts\download_elliptic.ps1
+
+# 4. Run ETL & build PyG graph (ensure elliptic_txs_*.csv are in data/raw/)
+export NEO4J_URI=bolt://localhost:7687                     # PowerShell: $env:NEO4J_URI="bolt://localhost:7687"
+python src/etl/load_neo4j.py
+python src/features/engineer.py
+python src/features/build_pyg.py
+
+# 5. Train serving checkpoints (in_channels=165 in checkpoints/model_config.json)
+python scripts/run_gnn_training.py --no-wandb              # -> checkpoints/best_model.pt
+python scripts/save_xgb_baseline.py                        # -> checkpoints/xgb_baseline.pkl
+
+# 6. Batch-score all nodes into Neo4j & validate distribution
+docker compose --profile batch run --rm batch-job
+python scripts/validate_scores.py
+
+# 7. Run unit tests (fake Neo4j/Redis; no live containers required) & launch API
+python -m pytest tests -q
+docker compose up fastapi -d
+curl -H "X-API-Key: <API_KEY>" http://localhost:8000/wallet/<txId>
+```
+
+### Troubleshooting & Load Testing
+
+| Symptom | Cause | Fix |
+|:---|:---|:---|
+| `401 Unauthorized` | Missing or wrong `X-API-Key` | Pass the `API_KEY` configured in `.env` |
+| `404 Address not found` | Non-integer ID or graph not loaded | `txId`s are integers; verify `MATCH (t:Transaction {txId: 123}) RETURN t` |
+| Scores all `null` / `"unknown"` | Batch scoring job not executed | Run `docker compose --profile batch run --rm batch-job` |
+| `503` on `POST /explain/{address}` | Missing checkpoint artifacts | Generate `checkpoints/best_model.pt` and `checkpoints/xgb_baseline.pkl` |
+| `500` on `/wallet/{address}/subgraph` | Neo4j APOC plugin not active | Verify `NEO4J_PLUGINS` in `docker-compose.yml` |
+| Stale `/wallet/{address}` scores | Redis cache (`v2:score:`, 3600 s TTL) | Run `docker compose exec redis redis-cli -a $REDIS_PASSWORD FLUSHDB` |
+
+- **Load testing template**: `tests/load/locustfile.py` (`locust -f tests/load/locustfile.py --host http://localhost:8000 --users 50 --spawn-rate 5 --run-time 120s --headless` after replacing `SAMPLE_ADDRESSES` with loaded `txId`s; no load-test results are recorded).
+- **Demo order of evidence**: (1) Walk through the measured temporal-split PR-AUC table and step-43 collapse above; (2) demonstrate live Neo4j graph endpoints (`/wallet/{txId}`, `/subgraph`, `/path/find`, `/cluster/list` via `/docs` when `ENV != production`); (3) show `frontend/client` strictly as a static UI prototype (its numbers and admin pages—Batch Job Manager, Feature Audit, Load Test Results—are static stubs).
 
 ---
 
 ## 🛡️ Security & Auth
 
-FastAPI requires an `X-API-Key` header (constant-time comparison), validates inputs with Pydantic, uses parameterised Cypher, allows CORS from `http://localhost:3000` only. There is no BFF, JWT or effective rate limiting in this repo (slowapi middleware is configured but throttled 0 of 105 test requests). 
+FastAPI requires an `X-API-Key` header (constant-time comparison), validates inputs with Pydantic and path patterns, uses parameterised Cypher (the only interpolated value is a validated integer hop bound), allows CORS from `http://localhost:3000` only, and runs as a non-root user in `Dockerfile.api`. Not implemented: BFF/JWT, TLS termination, read-only Neo4j user, or active rate limiting (`slowapi` middleware is wired in `api/main.py` without defined limits and throttled 0 of 105 test requests). 
 
 ---
 
