@@ -1,35 +1,17 @@
-<div align="center">
+# On-Chain Fraud Detection — Temporal GNN & AML Intelligence System
 
-<!-- Animated Header Banner -->
-<img src="https://capsule-render.vercel.app/api?type=waving&color=0:0D1117,50:4D6AF5,100:00D4AA&height=220&section=header&text=On-Chain%20Fraud%20Detection&fontSize=42&fontColor=FFFFFF&animation=fadeIn&fontAlignY=35&desc=Graph%20Neural%20Network%20•%20AML%20Intelligence%20System&descSize=18&descAlignY=55&descColor=94A3B8" width="100%" />
+**Temporal Graph Fraud Detection** · 203K Transactions · 234K Edges · 49 Timesteps · GraphSAGE | XGBoost | Random Forest | SHAP
 
-<!-- Animated Typing SVG -->
-<a href="https://github.com/RaajitSingh1306/On-Chain-Fraud-Detection-System">
-  <img src="https://readme-typing-svg.demolab.com?font=JetBrains+Mono&weight=600&size=22&duration=3000&pause=1000&color=4D6AF5&center=true&vCenter=true&multiline=true&repeat=true&width=700&height=80&lines=Temporal+Graph+Fraud+Detection;203K+Transactions+%E2%80%A2+234K+Edges+%E2%80%A2+49+Timesteps;GraphSAGE+%7C+XGBoost+%7C+Random+Forest+%7C+SHAP" alt="Typing SVG" />
-</a>
-
-<br/>
-
-<!-- Badges Row 1 — Status -->
 ![Python](https://img.shields.io/badge/Python-3.11+-3776AB?style=for-the-badge&logo=python&logoColor=white)
 ![PyTorch](https://img.shields.io/badge/PyTorch-2.x-EE4C2C?style=for-the-badge&logo=pytorch&logoColor=white)
 ![PyG](https://img.shields.io/badge/PyG-2.5+-3C2179?style=for-the-badge&logo=pyg&logoColor=white)
-![React](https://img.shields.io/badge/React-18-61DAFB?style=for-the-badge&logo=react&logoColor=black)
+![React](https://img.shields.io/badge/React-19-61DAFB?style=for-the-badge&logo=react&logoColor=black)
 ![Neo4j](https://img.shields.io/badge/Neo4j-5-4581C3?style=for-the-badge&logo=neo4j&logoColor=white)
 ![Redis](https://img.shields.io/badge/Redis-7-DC382D?style=for-the-badge&logo=redis&logoColor=white)
 ![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?style=for-the-badge&logo=docker&logoColor=white)
-![License](https://img.shields.io/badge/License-MIT-yellow?style=for-the-badge)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow?style=for-the-badge)](LICENSE)
 
-<br/>
-
-<!-- Badges Row 2 — Quick Links -->
-[![Architecture](https://img.shields.io/badge/📐_Architecture-Section-4D6AF5?style=flat-square)](#️-architecture)
-[![Runbook](https://img.shields.io/badge/📖_Runbook-Section-00D4AA?style=flat-square)](#️-operations-runbook--demo-guide)
-[![Data Dictionary](https://img.shields.io/badge/📊_Data-Dictionary-FF6B6B?style=flat-square)](#️-data-dictionary)
-[![Model Card](https://img.shields.io/badge/🧠_Model-Card-9333EA?style=flat-square)](#️-model-card)
-[![Eval Report](https://img.shields.io/badge/📈_Eval-Report-F59E0B?style=flat-square)](#️-measured-temporal-split-results-steps-4049)
-
-</div>
+[Architecture](#architecture) · [Runbook](#operations-runbook--demo-guide) · [Data Dictionary](#data-dictionary) · [Model Card](#model-card) · [Eval Report](#measured-temporal-split-results-steps-4049)
 
 ---
 
@@ -45,7 +27,7 @@
 
 ---
 
-## 🌐 Overview
+## Overview
 
 <table>
 <tr>
@@ -53,7 +35,7 @@
 
 A **Graph Neural Network** pipeline for detecting illicit Bitcoin transactions, built on the [Elliptic Bitcoin Transaction Dataset](https://www.kaggle.com/datasets/ellipticco/elliptic-data-set).
 
-The system ingests raw transaction graphs into **Neo4j**, engineers temporal & structural features, trains **GraphSAGE** and **GAT** models with **PyTorch Geometric**, and serves real-time risk scores through a **FastAPI** backend with **Redis** caching — and a **React 18** dashboard prototype (static demo data; not yet wired to the API).
+The system ingests raw transaction graphs into **Neo4j**, engineers temporal & structural features, trains **GraphSAGE** and **GAT** models with **PyTorch Geometric**, and serves real-time risk scores through a **FastAPI** backend with **Redis** caching — paired with a **React 19** dashboard where `WalletLookup` and `Admin -> SystemHealth` query live `/api/` endpoints (`Overview`, `ClusterExplorer`, and `TransactionPath` are labeled static demo views).
 
 **Key Numbers:**
 | | |
@@ -94,7 +76,7 @@ graph TD
 
 ---
 
-## 🏗️ Architecture
+## Architecture
 
 <div align="center">
 
@@ -118,7 +100,7 @@ flowchart LR
     end
 
     subgraph UI["🎨 Frontend"]
-        RC[React 18\nDashboard]
+        RC[React 19\nDashboard]
         SG[Sigma.js\nGraph Viz]
         CH[Recharts\nAnalytics]
     end
@@ -155,7 +137,7 @@ flowchart LR
 | 🧠 **ML Models** | PyTorch Geometric 2.5+ | GraphSAGE (primary), GAT (secondary), GNNExplainer |
 | 🔬 **Explainability** | SHAP + GNNExplainer | Per-node feature attribution, subgraph explanations |
 | 🚀 **API** | FastAPI + Pydantic v2 | Type-safe ML inference endpoints |
-| 🎨 **Dashboard** | React 18 + Vite | Interactive graph viz (Sigma.js), analytics (Recharts) |
+| 🎨 **Dashboard** | React 19 + Vite | Interactive graph viz (Sigma.js), analytics (Recharts) |
 | 🐳 **Orchestration** | Docker Compose | Full-stack containerized deployment (`neo4j`, `redis`, `fastapi`, `dashboard`, `batch-job`) |
 
 </div>
@@ -177,7 +159,7 @@ flowchart LR
 
 ---
 
-## 🧠 Models
+## Models
 
 <div align="center">
 
@@ -212,14 +194,14 @@ flowchart LR
 </div>
 
 > [!NOTE]
-> Measured on the temporal split (see [Measured Temporal-Split Results](#️-measured-temporal-split-results-steps-4049), generated from saved runs): the tree baselines outperform the GraphSAGE configurations tested here, and every model collapses after the dark-market shutdown (time step 43). An inductive-generalization advantage for GNNs is not demonstrated by this repository.
+> Measured on the temporal split (see [Measured Temporal-Split Results](#measured-temporal-split-results-steps-4049), generated from saved runs): the tree baselines outperform the GraphSAGE configurations tested here, and every model collapses after the dark-market shutdown (time step 43). An inductive-generalization advantage for GNNs is not demonstrated by this repository.
 
 ---
 
-## 🚀 Quick Start
+## Quick Start
 
 <details>
-<summary><b>📋 Prerequisites</b></summary>
+<summary><b>Prerequisites</b></summary>
 <br/>
 
 - **Docker Desktop** (for Neo4j + Redis containers)
@@ -230,83 +212,78 @@ flowchart LR
 </details>
 
 ```bash
-# ─────────────────────────────────────────────────
-# 1 │ Clone & Configure
-# ─────────────────────────────────────────────────
+# 1. Clone, install dependencies & configure
 git clone https://github.com/RaajitSingh1306/On-Chain-Fraud-Detection-System.git
 cd On-Chain-Fraud-Detection-System
-cp .env.example .env          # ← Fill in your secrets
+pip install -r requirements.txt
+pip install -r requirements-dev.txt   # optional: pytest & verification tools
+cp .env.example .env                # fill in secrets (see Runbook for key generation)
 
-# ─────────────────────────────────────────────────
-# 2 │ Start Infrastructure
-# ─────────────────────────────────────────────────
+# 2. Start Neo4j + Redis & download Elliptic dataset
 docker compose up neo4j redis -d
+bash scripts/download_elliptic.sh   # Windows PowerShell: .\scripts\download_elliptic.ps1
 
-# ─────────────────────────────────────────────────
-# 3 │ Download Elliptic Dataset
-# ─────────────────────────────────────────────────
-bash scripts/download_elliptic.sh
-
-# ─────────────────────────────────────────────────
-# 4 │ ETL + Feature Engineering
-# ─────────────────────────────────────────────────
+# 3. ETL, feature engineering & batch scoring
+export NEO4J_URI=bolt://localhost:7687   # PowerShell: $env:NEO4J_URI="bolt://localhost:7687"
 python src/etl/load_neo4j.py
 python src/features/engineer.py
 python src/features/build_pyg.py
+docker compose --profile batch run --rm batch-job
 
-# ─────────────────────────────────────────────────
-# 5 │ Launch API + Dashboard
-# ─────────────────────────────────────────────────
+# 4. Launch API + React 19 Dashboard
 docker compose up fastapi dashboard -d
-
-# ─────────────────────────────────────────────────
-# 6 │ Open Dashboard  🎉
-# ─────────────────────────────────────────────────
-open http://localhost:3000
+# Open http://localhost:3000 in your browser (API docs at http://localhost:8000/docs)
 ```
 
 > [!TIP]
-> See the full [Operations Runbook & Demo Guide](#️-operations-runbook--demo-guide) below for cold-start commands, batch scoring, cache management, and troubleshooting.
+> See the [Operations Runbook & Demo Guide](#operations-runbook--demo-guide) below for checkpoint retraining, offline CI/unit testing (`26` tests), cache management, and troubleshooting.
 
 ---
 
-## 📂 Project Structure
+## Project Structure
 
-```
+```text
 On-Chain-Fraud-Detection-System/
-│
-├── 🔌 api/                         # FastAPI Serving Layer
-│   ├── main.py                     #   App factory + CORS/auth middleware
-│   ├── deps.py                     #   Neo4j / Redis dependency injection
-│   ├── middleware/auth.py          #   API key verification guard
-│   ├── models/                     #   Pydantic v2 request/response schemas
-│   └── routers/                    #   /wallet, /cluster, /health endpoints
-│
-├── 🧠 src/                         # ML Pipeline
+├── .github/workflows/ci.yml       # GitHub Actions CI (make_eval_report.py --check + pytest)
+├── api/                           # FastAPI Serving Layer
+│   ├── main.py                    #   App factory + CORS/auth/SlowAPI middleware
+│   ├── deps.py                    #   Neo4j / Redis dependency injection
+│   ├── middleware/auth.py         #   API key verification guard
+│   ├── models/                    #   Pydantic v2 request/response schemas
+│   └── routers/                   #   wallet.py, cluster.py, score.py, explain.py, health.py
+├── checkpoints/                   # Committed serving artifacts (best_model.pt, scaler.pkl, xgb_baseline.pkl, model_config.json)
+├── results/                       # Saved evaluations (elliptic_all/, elliptic_local/, serving_checkpoints.json)
+├── src/                           # ML Pipeline
 │   ├── etl/load_neo4j.py          #   Idempotent Elliptic → Neo4j loader
-│   ├── features/                   #   Feature engineering + PyG graph builder
-│   ├── models/                     #   GraphSAGE & GAT model definitions
-│   └── serving/                    #   Batch scoring pipeline
-│
-├── 🎨 frontend/                    # React 18 Dashboard
-│   └── client/                     #   Vite + Sigma.js + Recharts + Zustand
-│
-├── 📜 scripts/                     # Automation Scripts
-│   ├── download_elliptic.sh        #   Dataset download + inflate
-│   └── validate_scores.py          #   Score distribution sanity checks
-│
-├── 🧪 tests/                       # Test Suite
-│   ├── unit/                       #   FastAPI unit tests (fake Neo4j & Redis)
-│   └── load/                       #   Locust script (no results recorded)
-│
-├── 🐳 docker-compose.yml          # Service Orchestration
-├── 📦 requirements.txt            # Python 3.11 dependencies
-└── 📄 .env.example                # Environment variable template
+│   ├── explain/                   #   GNNExplainer + SHAP attribution helpers
+│   ├── features/                  #   Feature engineering + PyG graph builder
+│   ├── models/                    #   GraphSAGE & GAT model definitions
+│   └── serving/                   #   Batch scoring pipeline
+├── frontend/                      # React 19 Dashboard
+│   └── client/                    #   Vite + Sigma.js + Recharts + Zustand + nginx.conf
+├── scripts/                       # Automation & Evaluation Scripts
+│   ├── download_elliptic.{sh,ps1} #   Dataset download
+│   ├── eval_elliptic.py           #   Temporal-split baseline & GraphSAGE evaluation
+│   ├── run_gnn_training.py        #   Inductive checkpoint training (steps <= 34)
+│   ├── save_xgb_baseline.py       #   XGBoost SHAP baseline exporter
+│   ├── make_eval_report.py        #   Syncs & verifies <!-- EVAL-REPORT --> in README.md (--check)
+│   └── validate_scores.py         #   Score distribution sanity checks
+├── tests/                         # Test Suite
+│   ├── unit/                      #   26 offline unit tests (fake Neo4j & Redis)
+│   ├── integration/               #   Integration tests
+│   └── load/                      #   Locust script (no results recorded)
+├── Dockerfile.api                 # Non-root FastAPI container definition
+├── docker-compose.yml             # Service orchestration (neo4j, redis, fastapi, dashboard, batch-job)
+├── fresh_clone_test.sh            # Clean-clone verification script
+├── requirements.txt               # Python 3.11+ dependencies
+├── requirements-dev.txt           # Dev/test dependencies
+├── .env.example                   # Environment variable template
+└── LICENSE                        # MIT License
 ```
 
 ---
 
-## 🔌 API Reference
+## API Reference
 
 <div align="center">
 
@@ -326,7 +303,7 @@ On-Chain-Fraud-Detection-System/
 
 ---
 
-## 🗂️ Data Dictionary
+## Data Dictionary
 
 ### Elliptic Graph & Parquet Schema (`data/processed/features_combined.parquet`, shape `203,769 × 171`)
 
@@ -346,7 +323,7 @@ On-Chain-Fraud-Detection-System/
 
 ---
 
-## 🧠 Model Card
+## Model Card
 
 - **Model**: GraphSAGE Fraud Classifier v1.0 (`checkpoints/best_model.pt`, `checkpoints/scaler.pkl`, `checkpoints/model_config.json` + `checkpoints/xgb_baseline.pkl`). Inductive PyTorch Geometric node classifier trained on labelled Elliptic transactions in time steps 1–34 (`in_channels=165`, `test PR-AUC 0.486`).
 - **Intended Use**: Portfolio and research demonstration of temporal GNN vs tabular AML modeling. **Never** for regulatory reporting, enforcement, or automated blocking without human review.
@@ -441,39 +418,25 @@ python scripts/make_eval_report.py --check
 
 ---
 
-## 🛠️ Operations Runbook & Demo Guide
+## Operations Runbook & Demo Guide
 
-### Full Cold-Start & Batch Scoring Sequence
+### Offline Verification, CI & Checkpoint Retraining
+
+GitHub Actions (`.github/workflows/ci.yml`) and `fresh_clone_test.sh` run the README report check and the **26 offline unit tests** (fake Neo4j/Redis drivers; no live containers required) on every push:
 
 ```bash
-# 1. Secrets & environment
-cp .env.example .env
-python -c "import secrets; print(secrets.token_hex(32))"   # use for API_KEY / passwords
+# Offline verification & unit tests (26 tests)
+python scripts/make_eval_report.py --check && python -m pytest -q
 
-# 2. Start Neo4j 5 (APOC + GDS) and Redis 7
-docker compose up neo4j redis -d
-
-# 3. Download dataset (requires Kaggle credentials)
-bash scripts/download_elliptic.sh                          # Windows: .\scripts\download_elliptic.ps1
-
-# 4. Run ETL & build PyG graph (ensure elliptic_txs_*.csv are in data/raw/)
-export NEO4J_URI=bolt://localhost:7687                     # PowerShell: $env:NEO4J_URI="bolt://localhost:7687"
-python src/etl/load_neo4j.py
-python src/features/engineer.py
-python src/features/build_pyg.py
-
-# 5. Train serving checkpoints (inductive steps<=34, train-only scaler -> best_model.pt + xgb_baseline.pkl)
+# Optional: retrain serving checkpoints (inductive steps <= 34 -> best_model.pt + xgb_baseline.pkl)
 python scripts/run_gnn_training.py --raw data/raw
 
-# 6. Batch-score all nodes into Neo4j & validate distribution
-docker compose --profile batch run --rm batch-job
+# Validate batch-scored Neo4j distribution & query API
 python scripts/validate_scores.py
-
-# 7. Run unit tests (fake Neo4j/Redis; no live containers required) & launch API
-python -m pytest tests -q
-docker compose up fastapi -d
 curl -H "X-API-Key: <API_KEY>" http://localhost:8000/wallet/<txId>
 ```
+
+> Generate strong secrets for `.env` with `python -c "import secrets; print(secrets.token_hex(32))"`.
 
 ### Troubleshooting & Load Testing
 
@@ -487,17 +450,17 @@ curl -H "X-API-Key: <API_KEY>" http://localhost:8000/wallet/<txId>
 | Stale `/wallet/{address}` scores | Redis cache (`v2:score:`, 3600 s TTL) | Run `docker compose exec redis redis-cli -a $REDIS_PASSWORD FLUSHDB` |
 
 - **Load testing template**: `tests/load/locustfile.py` (`locust -f tests/load/locustfile.py --host http://localhost:8000 --users 50 --spawn-rate 5 --run-time 120s --headless` after replacing `SAMPLE_ADDRESSES` with loaded `txId`s; no load-test results are recorded).
-- **Demo order of evidence**: (1) Walk through the measured temporal-split PR-AUC table and step-43 collapse above; (2) demonstrate live Neo4j graph endpoints (`/wallet/{txId}`, `/subgraph`, `/path/find`, `/cluster/list` via `/docs` when `ENV != production`); (3) show `frontend/client` strictly as a static UI prototype (its numbers and admin pages—Batch Job Manager, Feature Audit, Load Test Results—are static stubs).
+- **Demo order of evidence**: (1) Walk through the measured temporal-split PR-AUC table and step-43 collapse above; (2) demonstrate live Neo4j graph endpoints (`/wallet/{txId}`, `/subgraph`, `/path/find`, `/cluster/list` via `/docs` when `ENV != production`) and the live-wired `WalletLookup` & `Admin -> SystemHealth` views in `frontend/client` (noting `Overview`, `ClusterExplorer`, `TransactionPath`, and the remaining admin pages—Batch Job Manager, Feature Audit, Load Test Results—are labeled static demo views/stubs).
 
 ---
 
-## 🛡️ Security & Auth
+## Security & Auth
 
 FastAPI requires an `X-API-Key` header (constant-time comparison), validates inputs with Pydantic and path patterns, enforces SlowAPI rate limiting (`120/minute` default via `RATE_LIMIT`), uses parameterised Cypher (the only interpolated value is a validated integer hop bound), allows CORS from `http://localhost:3000` only, and runs as a non-root user in `Dockerfile.api`. Not implemented: BFF/JWT, TLS termination, or read-only Neo4j user.
 
 ---
 
-## 🤝 Contributing
+## Contributing
 
 This is a portfolio project. If you have suggestions or find issues:
 
@@ -509,18 +472,10 @@ This is a portfolio project. If you have suggestions or find issues:
 
 ---
 
-## 📄 License
+## License
 
 This project is licensed under the [MIT License](LICENSE) (`Copyright (c) 2026 Raajit Singh`) and is intended for research and portfolio demonstration purposes only.
 
 ---
 
-<div align="center">
-
-<img src="https://capsule-render.vercel.app/api?type=waving&color=0:0D1117,50:4D6AF5,100:00D4AA&height=120&section=footer" width="100%" />
-
-<br/>
-
 Originally built as a collaborative project; this fork is my personal continuation and experiment.
-
-</div>
