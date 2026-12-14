@@ -31,11 +31,18 @@ build
 .next
 
 # Project specific
+.venv/
+venv/
 data/raw/
 data/processed/
-checkpoints/
+checkpoints/*
+!checkpoints/model_config.json
+!checkpoints/best_model.pt
+!checkpoints/xgb_baseline.pkl
+!checkpoints/scaler.pkl
 logs/
 .env
+!.env.example
 mocks/
 md/
 # System

@@ -90,7 +90,8 @@ async def run_batch_scoring(flush_redis: bool = True):
 
     risk_scores     = probs[:, 1].numpy()
     confidence      = probs.max(dim=1).values.numpy()
-    predicted_class = probs.argmax(dim=1).numpy()
+    thr             = config.get("decision_threshold")
+    predicted_class = (risk_scores >= float(thr)).astype(int) if thr is not None else probs.argmax(dim=1).numpy()
     label_map_inv   = {1: "illicit", 0: "licit"}
 
     import pandas as pd

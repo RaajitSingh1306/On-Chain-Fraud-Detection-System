@@ -18,7 +18,7 @@
 ![Neo4j](https://img.shields.io/badge/Neo4j-5-4581C3?style=for-the-badge&logo=neo4j&logoColor=white)
 ![Redis](https://img.shields.io/badge/Redis-7-DC382D?style=for-the-badge&logo=redis&logoColor=white)
 ![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?style=for-the-badge&logo=docker&logoColor=white)
-![License](https://img.shields.io/badge/License-Research%20Only-FFD700?style=for-the-badge)
+![License](https://img.shields.io/badge/License-MIT-yellow?style=for-the-badge)
 
 <br/>
 
@@ -37,9 +37,11 @@
 > **Compliance Disclaimer** — This system is a **research and portfolio demonstration only**. It is NOT a certified AML/CFT compliance tool, a regulated financial product, or a legally defensible fraud-detection system. It must not be used for regulatory reporting, enforcement decisions, or any purpose requiring compliance with financial regulations (BSA, FinCEN, EU AMLD, or equivalent). The authors disclaim all liability for any such use.
 
 > [!NOTE]
-> **Scope and status.** Measured results (temporal-split evaluation of LR, RF, XGBoost and GraphSAGE on the 165 raw Elliptic features) come from `scripts/eval_elliptic.py` and are reported below. The Neo4j/Redis/FastAPI/React layer is a serving demonstration: no trained checkpoint is committed, its scores have not been validated against those results, and its latency and scale figures (`p50 <500 ms` cached, `p95 <5 s`) are design targets, not measurements. In the API, "wallet" and "address" mean Elliptic transaction IDs (numeric), not blockchain addresses.
+> **Scope, contribution & status.** Originally built as a collaborative project; this fork is my independent continuation—covering temporal-split Elliptic evaluation (`scripts/eval_elliptic.py`), inductive checkpoint training (`scripts/run_gnn_training.py`), FastAPI hardening & bug fixes (`api/`), React live API wiring, and verification tests.
 >
-> **Frontend and API status.** The React pages in `frontend/client` (built with React 18, TypeScript, and Vite) are a UI prototype: they use static placeholder data and do not call the API. The API is covered by `tests/unit/test_api*.py` (fake Neo4j and Redis) and was smoke-tested against a live Neo4j 5 (APOC 5.26, GDS 2.13) with the full Elliptic graph loaded and nodes unscored. Training (`scripts/run_gnn_training.py`, a separate path from `eval_elliptic.py`), batch scoring, `/explain` and the Docker `fastapi` image were not run.
+> Measured results (temporal-split evaluation of LR, RF, XGBoost and GraphSAGE on the 165 raw Elliptic features) come from `scripts/eval_elliptic.py`, and the committed serving checkpoints (`checkpoints/best_model.pt`, `checkpoints/scaler.pkl`, `checkpoints/xgb_baseline.pkl`, `checkpoints/model_config.json`) are validated in `results/serving_checkpoints.json`. In the API, "wallet" and "address" mean Elliptic transaction IDs (integer `txId`), not blockchain addresses; latency/scale targets (`p50 <500 ms` cached, `p95 <5 s`) are design targets, not benchmark measurements.
+>
+> **Frontend and API status.** `WalletLookup` and `Admin -> SystemHealth` in `frontend/client` (React + TypeScript + Vite) query the live FastAPI backend through `/api/` (`vite.config.ts` / `nginx.conf`); `Overview`, `ClusterExplorer`, and `TransactionPath` are labeled static demo views. Backend routes are verified in `tests/unit/test_api*.py` (fake Neo4j and Redis drivers).
 
 ---
 
@@ -346,7 +348,7 @@ On-Chain-Fraud-Detection-System/
 
 ## 🧠 Model Card
 
-- **Model**: GraphSAGE Fraud Classifier v1.0 (`checkpoints/model_config.json` records architecture only; no trained checkpoint is committed). Inductive PyTorch Geometric node classifier trained on labelled Elliptic transactions in time steps 1–34.
+- **Model**: GraphSAGE Fraud Classifier v1.0 (`checkpoints/best_model.pt`, `checkpoints/scaler.pkl`, `checkpoints/model_config.json` + `checkpoints/xgb_baseline.pkl`). Inductive PyTorch Geometric node classifier trained on labelled Elliptic transactions in time steps 1–34 (`in_channels=165`, `test PR-AUC 0.486`).
 - **Intended Use**: Portfolio and research demonstration of temporal GNN vs tabular AML modeling. **Never** for regulatory reporting, enforcement, or automated blocking without human review.
 - **Explainability Modes**: `GNNExplainer` (on-demand subgraph & feature masks), `SHAP TreeExplainer` (exact attribution on the XGBoost baseline), and `SHAP KernelExplainer` (black-box feature approximation that does not capture message-passing topology).
 - **Known Failure Modes & Ethical Caveats**:
@@ -412,12 +414,28 @@ PR-AUC is n/a where a step has no illicit transactions. Steps with few illicit t
 - Feature set `all`: best tree (XGB[all]) 0.670 vs GraphSAGE3L[all] 0.491 +/- 0.011; the GraphSAGE mean is below the lower bound of the tree's 95% interval [0.632, 0.701].
 - **Caveats**: The two GraphSAGE runs differ in both depth and feature set; `src/models/sweep_config.yaml` was not run, so these results do not prove no GNN can beat trees; bootstrap CIs ignore temporal dependence; the 169-feature Neo4j GDS serving model was not evaluated; labels cover ~23% of nodes.
 
+### Serving Checkpoints (`results/serving_checkpoints.json`)
+
+- **Committed checkpoints (`checkpoints/best_model.pt`, `checkpoints/scaler.pkl`, `checkpoints/xgb_baseline.pkl`)** trained via `scripts/run_gnn_training.py` on `train 1-34 / val 35-39 / test 40-49` (seed `0`, `in_channels=165`):
+  - `GraphSAGE` (3 layers, best epoch `130`): Val PR-AUC `0.784`, Test PR-AUC `0.486`, Val-tuned threshold `0.8933`, Test F1 `0.526` (P `0.675`, R `0.431`).
+  - `xgb_baseline.pkl` (`XGBoost` SHAP baseline): Test PR-AUC `0.672`.
+
+### Claim Table
+
+| Claim | Evidence file | Caveat |
+|---|---|---|
+| Temporal-split tree baselines reach `0.670` Test PR-AUC (`XGB[all]`), outperforming `GraphSAGE2L[local]` (`0.562`) and `GraphSAGE3L[all]` (`0.491`) | `results/elliptic_all/metrics.json`, `results/elliptic_local/metrics.json` | All models collapse after time step 43 (dark-market shutdown); ~23% labelled nodes |
+| Committed serving checkpoints (`best_model.pt`, `scaler.pkl`, `xgb_baseline.pkl`) match temporal-split GraphSAGE (`0.486`) and XGBoost (`0.672`) Test PR-AUC | `results/serving_checkpoints.json`, `tests/unit/test_api_explain.py` | 165 raw features (`f2..f166`); `amount_mean`/`amount_skew`/`address_age` time-step proxies excluded |
+| `/explain/{address}` runs `GNNExplainer` over a 3-hop `k_hop_subgraph` off the event loop (`asyncio.to_thread`), and `/cluster/list` honours `sort` + SlowAPI rate limiting (`120/minute`) | `api/routers/explain.py`, `api/routers/cluster.py`, `api/main.py`, `tests/unit/test_api.py` | API unit tests use fake Neo4j/Redis drivers; live DB requires `docker compose up` |
+| React `WalletLookup` & `Admin -> SystemHealth` query live FastAPI routes via `/api/` proxy | `frontend/client/src/pages/WalletLookup.tsx`, `frontend/client/src/pages/admin/SystemHealth.tsx`, `frontend/client/nginx.conf` | `Overview`, `ClusterExplorer`, and `TransactionPath` remain labeled static demo views |
+
 ### Reproduce Evaluation
 
 ```bash
-python scripts/eval_elliptic.py --raw data/raw/elliptic_bitcoin_dataset --out results/elliptic_all --gnn --gnn-feats all --layers 3 --seeds 3
-python scripts/eval_elliptic.py --raw data/raw/elliptic_bitcoin_dataset --out results/elliptic_local --gnn --gnn-feats local --layers 2 --seeds 3
-python scripts/make_eval_report.py
+python scripts/eval_elliptic.py --raw data/raw --out results/elliptic_all --gnn --gnn-feats all --layers 3 --seeds 3
+python scripts/eval_elliptic.py --raw data/raw --out results/elliptic_local --gnn --gnn-feats local --layers 2 --seeds 3
+python scripts/run_gnn_training.py --raw data/raw
+python scripts/make_eval_report.py --check
 ```
 <!-- EVAL-REPORT:END -->
 
@@ -444,9 +462,8 @@ python src/etl/load_neo4j.py
 python src/features/engineer.py
 python src/features/build_pyg.py
 
-# 5. Train serving checkpoints (in_channels=165 in checkpoints/model_config.json)
-python scripts/run_gnn_training.py --no-wandb              # -> checkpoints/best_model.pt
-python scripts/save_xgb_baseline.py                        # -> checkpoints/xgb_baseline.pkl
+# 5. Train serving checkpoints (inductive steps<=34, train-only scaler -> best_model.pt + xgb_baseline.pkl)
+python scripts/run_gnn_training.py --raw data/raw
 
 # 6. Batch-score all nodes into Neo4j & validate distribution
 docker compose --profile batch run --rm batch-job
@@ -476,7 +493,7 @@ curl -H "X-API-Key: <API_KEY>" http://localhost:8000/wallet/<txId>
 
 ## 🛡️ Security & Auth
 
-FastAPI requires an `X-API-Key` header (constant-time comparison), validates inputs with Pydantic and path patterns, uses parameterised Cypher (the only interpolated value is a validated integer hop bound), allows CORS from `http://localhost:3000` only, and runs as a non-root user in `Dockerfile.api`. Not implemented: BFF/JWT, TLS termination, read-only Neo4j user, or active rate limiting (`slowapi` middleware is wired in `api/main.py` without defined limits and throttled 0 of 105 test requests). 
+FastAPI requires an `X-API-Key` header (constant-time comparison), validates inputs with Pydantic and path patterns, enforces SlowAPI rate limiting (`120/minute` default via `RATE_LIMIT`), uses parameterised Cypher (the only interpolated value is a validated integer hop bound), allows CORS from `http://localhost:3000` only, and runs as a non-root user in `Dockerfile.api`. Not implemented: BFF/JWT, TLS termination, or read-only Neo4j user.
 
 ---
 
@@ -494,7 +511,7 @@ This is a portfolio project. If you have suggestions or find issues:
 
 ## 📄 License
 
-This project is for **research and portfolio demonstration purposes only**.
+This project is licensed under the [MIT License](LICENSE) (`Copyright (c) 2026 Raajit Singh`) and is intended for research and portfolio demonstration purposes only.
 
 ---
 

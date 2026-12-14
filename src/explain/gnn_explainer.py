@@ -38,21 +38,31 @@ def explain_node(
     Returns:
         dict with node_mask, edge_mask, and top-k indices
     """
+    from torch_geometric.utils import k_hop_subgraph
+
+    # Explain only the 3-hop computation subgraph (matches a 3-layer GraphSAGE receptive field)
+    subset, sub_ei, mapping, _ = k_hop_subgraph(
+        node_idx, 3, data.edge_index, relabel_nodes=True, num_nodes=data.x.size(0)
+    )
+    center = int(mapping.view(-1)[0])
     explanation = explainer(
-        x=data.x,
-        edge_index=data.edge_index,
-        index=node_idx,
+        x=data.x[subset],
+        edge_index=sub_ei,
+        index=center,
     )
 
-    node_mask = explanation.node_mask    
-    edge_mask = explanation.edge_mask    
+    node_mask = explanation.node_mask
+    edge_mask = explanation.edge_mask
 
-    feature_importance = node_mask[node_idx].abs()
+    feature_importance = node_mask[center].abs()
     top_k_features = torch.topk(feature_importance, k=min(10, len(feature_importance)))
 
     top_k_edges = torch.topk(edge_mask, k=min(10, len(edge_mask)))
 
     return {
+        "subset": subset.detach().cpu(),
+        "sub_edge_index": sub_ei.detach().cpu(),
+        "center": center,
         "node_mask": node_mask.detach().cpu(),
         "edge_mask": edge_mask.detach().cpu(),
         "top_feature_indices": top_k_features.indices.tolist(),

@@ -100,7 +100,10 @@ async def explain_address(address: AddressParam, driver: AsyncDriver = Depends(g
     node_idx = _txid_to_idx[address]
     t_start = time.time()
 
-    gnn_result = explain_node(_gnn_explainer, _data, node_idx)
+    # GNNExplainer is CPU-heavy: run it off the event loop, on the k-hop subgraph only
+    gnn_result = await asyncio.to_thread(explain_node, _gnn_explainer, _data, node_idx)
+    subset = gnn_result["subset"]
+    sub_ei = gnn_result["sub_edge_index"]
 
     import numpy as np
     x_node = _data.x[node_idx].numpy().reshape(1, -1)
@@ -134,25 +137,28 @@ async def explain_address(address: AddressParam, driver: AsyncDriver = Depends(g
                 async for r in result
             ]
 
-    edge_idx = _data.edge_index
-
     edge_mask_top = []
     edge_mask_full = gnn_result["edge_mask"]
     for n in neighbors[:3]:
         importance = 0.0
         neighbor_idx = _txid_to_idx.get(n["neighbor_id"])
         if neighbor_idx is not None:
-            mask = ((edge_idx[0] == node_idx) & (edge_idx[1] == neighbor_idx)) | (
-                (edge_idx[1] == node_idx) & (edge_idx[0] == neighbor_idx)
-            )
+            loc = (subset == neighbor_idx).nonzero(as_tuple=True)[0]
+            c = gnn_result["center"]
+            mask = torch.zeros(sub_ei.size(1), dtype=torch.bool)
+            if len(loc):
+                n_loc = int(loc[0])
+                mask = ((sub_ei[0] == c) & (sub_ei[1] == n_loc)) | (
+                    (sub_ei[1] == c) & (sub_ei[0] == n_loc)
+                )
             if bool(mask.any()):
                 importance = float(edge_mask_full[mask].max())
         edge_mask_top.append((n["neighbor_id"], importance, n.get("label") or "unknown"))
 
     import torch.nn.functional as F
     with torch.no_grad():
-        logits = _model(_data.x, _data.edge_index)
-        probs  = F.softmax(logits[node_idx], dim=0)
+        logits = _model(_data.x[subset], sub_ei)
+        probs  = F.softmax(logits[gnn_result["center"]], dim=0)
     predicted_label = "illicit" if probs[1] > 0.5 else "licit"
 
     rationale = generate_rationale(shap_features, edge_mask_top, predicted_label)

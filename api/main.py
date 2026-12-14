@@ -32,7 +32,7 @@ app.add_middleware(
     allow_credentials=False,
 )
 
-limiter = Limiter(key_func=get_remote_address)
+limiter = Limiter(key_func=get_remote_address, default_limits=[os.environ.get("RATE_LIMIT", "120/minute")])
 app.state.limiter = limiter
 app.add_middleware(SlowAPIMiddleware)
 

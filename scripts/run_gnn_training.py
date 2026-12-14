@@ -1,204 +1,124 @@
+"""Train the serving checkpoints from the raw Elliptic CSVs (no Neo4j, no parquet).
+
+Uses the SAME protocol as scripts/eval_elliptic.py: inductive GraphSAGE on the
+subgraph of time steps <= 34, train-only StandardScaler, early stopping on validation
+PR-AUC, decision threshold picked on validation. Writes:
+
+  checkpoints/best_model.pt        GraphSAGE weights (3 layers, 165 raw features f2..f166)
+  checkpoints/scaler.pkl           train-only StandardScaler (applied at serving time)
+  checkpoints/xgb_baseline.pkl     XGBoost on the same scaled features (SHAP baseline)
+  checkpoints/model_config.json    architecture + validation-chosen threshold
+  results/serving_checkpoints.json measured val/test metrics of these exact checkpoints
+
+  python scripts/run_gnn_training.py --raw data/raw
+"""
 import argparse
-import logging
+import json
 import os
 import sys
 
+import joblib
+import numpy as np
+
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import torch
+import torch.nn.functional as F
+from sklearn.metrics import average_precision_score
+from sklearn.preprocessing import StandardScaler
+from torch_geometric.utils import subgraph
+from xgboost import XGBClassifier
 
-logging.basicConfig(
-    level=logging.INFO,
-    format="%(asctime)s | %(levelname)s | %(name)s | %(message)s",
-)
-logger = logging.getLogger(__name__)
+from eval_elliptic import FEATS_ALL, best_f1_threshold, load, prf
+from src.models.graphsage import GraphSAGE
 
-MOCK_PARQUET = "mocks/person_a/mock_features_combined.parquet"
-REAL_PARQUET = "data/processed/features_combined.parquet"
 
 def main():
-    parser = argparse.ArgumentParser(description="Stage 2: GNN Training")
-    parser.add_argument("--mock", action="store_true", help="Use mock data")
-    parser.add_argument("--no-wandb", action="store_true", help="Disable W&B")
-    parser.add_argument("--epochs", type=int, default=50, help="Training epochs")
-    parser.add_argument("--patience", type=int, default=15, help="Early stopping patience")
-    args = parser.parse_args()
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--raw", default="data/raw")
+    ap.add_argument("--epochs", type=int, default=200)
+    ap.add_argument("--patience", type=int, default=30)
+    ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--layers", type=int, default=3)
+    a = ap.parse_args()
 
-    use_wandb = not args.no_wandb
-    parquet_path = MOCK_PARQUET if args.mock else REAL_PARQUET
+    df, e = load(a.raw)
+    X_raw = df[FEATS_ALL].values.astype(np.float32)
+    ts_np, y_np = df.ts.values, df.y.values
+    tr_np = (y_np >= 0) & (ts_np <= 34)
+    va_np = (y_np >= 0) & (ts_np >= 35) & (ts_np <= 39)
+    te_np = (y_np >= 0) & (ts_np >= 40)
 
-    if args.mock and not os.path.exists(MOCK_PARQUET):
-        logger.info("Generating mock parquet...")
-        from mocks.person_a.generate_mock_parquet import generate_mock_parquet
-        generate_mock_parquet(MOCK_PARQUET)
+    scaler = StandardScaler().fit(X_raw[ts_np <= 34])  # train-time-step statistics only
+    X = torch.tensor(scaler.transform(X_raw), dtype=torch.float32)
+    y, ts = torch.tensor(y_np), torch.tensor(ts_np)
+    idx = {t: i for i, t in enumerate(df.txId.values)}
+    ei = torch.tensor(np.stack([e.src.map(idx).values, e.dst.map(idx).values]), dtype=torch.long)
 
-    logger.info("=" * 60)
-    logger.info("STEP 1: Building PyG Data object")
-    logger.info("=" * 60)
+    tr, va, te = map(torch.tensor, (tr_np, va_np, te_np))
+    sub_nodes = ts <= 34
+    sub_ei, _ = subgraph(sub_nodes, ei, relabel_nodes=True, num_nodes=len(df))
+    Xs, ys, trs = X[sub_nodes], y[sub_nodes], tr[sub_nodes]
+    w = torch.tensor([float((ys[trs] == 1).sum()) / float((ys[trs] == 0).sum()), 1.0])
 
-    from src.features.build_pyg import load_pyg_data
+    torch.manual_seed(a.seed)
+    model = GraphSAGE(in_channels=X.shape[1], hidden_channels=128, out_channels=2,
+                      num_layers=a.layers, dropout=0.3, aggr="mean")
+    opt = torch.optim.Adam(model.parameters(), lr=1e-3, weight_decay=5e-4)
+    yv, yt = y_np[va_np], y_np[te_np]
+    best, best_state, bad, best_ep = -1.0, None, 0, 0
+    for ep in range(1, a.epochs + 1):
+        model.train(); opt.zero_grad()
+        loss = F.cross_entropy(model(Xs, sub_ei)[trs], ys[trs], weight=w)
+        loss.backward(); torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0); opt.step()
+        model.eval()
+        with torch.no_grad():
+            p = F.softmax(model(X, ei), 1)[:, 1].numpy()
+        ap_v = average_precision_score(yv, p[va_np])
+        if ap_v > best:
+            best, bad, best_ep = ap_v, 0, ep
+            best_state = {k: v.clone() for k, v in model.state_dict().items()}
+        else:
+            bad += 1
+            if bad >= a.patience:
+                break
+        if ep % 10 == 0:
+            print(f"epoch {ep} loss {loss.item():.4f} val PR-AUC {ap_v:.4f}", flush=True)
+    model.load_state_dict(best_state); model.eval()
+    with torch.no_grad():
+        p = F.softmax(model(X, ei), 1)[:, 1].numpy()
+    thr = best_f1_threshold(yv, p[va_np])
+    pr, rc, f1 = prf(yt, p[te_np], thr)
+    gnn = {"val_pr_auc": float(best), "test_pr_auc": float(average_precision_score(yt, p[te_np])),
+           "threshold_from_val": thr, "test_precision": pr, "test_recall": rc, "test_f1": f1,
+           "best_epoch": best_ep}
 
-    data = load_pyg_data(
-        parquet_path=parquet_path,
-        mock_edges=args.mock,
-    )
-
-    logger.info(f"Data: {data}")
-    logger.info(f"Features: {data.x.shape[1]}")
-    logger.info(
-        f"Class weights preview: "
-        f"illicit in train = {int((data.y[data.train_mask] == 1).sum())}, "
-        f"licit in train = {int((data.y[data.train_mask] == 0).sum())}"
-    )
-
-    logger.info("")
-    logger.info("=" * 60)
-    logger.info("STEP 2: Training GraphSAGE (3L, h=128, mean)")
-    logger.info("=" * 60)
-
-    from src.models.graphsage import GraphSAGE
-    from src.models.train import train
-
-    wandb = None
-    if use_wandb:
-        try:
-            import wandb as _wandb
-            wandb = _wandb
-            wandb.init(project="onchain-fraud-gnn", name="sage-first-run", reinit=True)
-        except ImportError:
-            logger.warning("wandb not available")
-            use_wandb = False
-
-    sage_model = GraphSAGE(
-        in_channels=data.x.shape[1],
-        hidden_channels=128,
-        out_channels=2,
-        num_layers=3,
-        dropout=0.3,
-        aggr="mean",
-    )
-
-    sage_config = {
-        "lr": 0.001,
-        "weight_decay": 5e-4,
-        "epochs": args.epochs,
-        "patience": args.patience,
-    }
+    xgb = XGBClassifier(n_estimators=300, max_depth=6, learning_rate=0.1, subsample=0.8, colsample_bytree=0.8,
+                        scale_pos_weight=float((y_np[tr_np] == 0).sum() / max((y_np[tr_np] == 1).sum(), 1)),
+                        eval_metric="aucpr", n_jobs=-1, random_state=42, tree_method="hist")
+    Xn = X.numpy()
+    xgb.fit(Xn[tr_np], y_np[tr_np])
+    px = xgb.predict_proba(Xn[te_np])[:, 1]
+    xgb_m = {"test_pr_auc": float(average_precision_score(yt, px))}
 
     os.makedirs("checkpoints", exist_ok=True)
-    sage_metrics = train(
-        model=sage_model,
-        data=data,
-        config=sage_config,
-        checkpoint_path="checkpoints/best_model.pt",
-        use_wandb=use_wandb,
-    )
+    os.makedirs("results", exist_ok=True)
+    torch.save(model.state_dict(), "checkpoints/best_model.pt")
+    joblib.dump(scaler, "checkpoints/scaler.pkl")
+    joblib.dump(xgb, "checkpoints/xgb_baseline.pkl")
+    cfg_path = "checkpoints/model_config.json"
+    cfg = json.load(open(cfg_path)) if os.path.exists(cfg_path) else {}
+    cfg.update({"model_type": "GraphSAGE", "in_channels": int(X.shape[1]), "hidden_channels": 128,
+                "out_channels": 2, "num_layers": a.layers, "dropout": 0.3, "aggr": "mean",
+                "feature_columns": FEATS_ALL, "decision_threshold": thr,
+                "_note": "Trained by scripts/run_gnn_training.py (inductive, steps<=34, train-only scaler). "
+                         "Metrics: results/serving_checkpoints.json"})
+    json.dump(cfg, open(cfg_path, "w"), indent=2)
+    json.dump({"split": "train 1-34 / val 35-39 / test 40-49", "seed": a.seed,
+               "graphsage": gnn, "xgb_baseline": xgb_m}, open("results/serving_checkpoints.json", "w"), indent=2)
+    print(json.dumps({"graphsage": gnn, "xgb_baseline": xgb_m}, indent=2))
 
-    if use_wandb and wandb:
-        wandb.finish()
-
-    logger.info(f"GraphSAGE test metrics: {sage_metrics}")
-
-    logger.info("")
-    logger.info("=" * 60)
-    logger.info("STEP 3: Training GAT (2L, h=128, 4 heads)")
-    logger.info("=" * 60)
-
-    from src.models.gat import GAT
-
-    if use_wandb and wandb:
-        wandb.init(project="onchain-fraud-gnn", name="gat-first-run", reinit=True)
-
-    gat_model = GAT(
-        in_channels=data.x.shape[1],
-        hidden_channels=128,
-        out_channels=2,
-        heads=4,
-        dropout=0.3,
-    )
-
-    gat_metrics = train(
-        model=gat_model,
-        data=data,
-        config={**sage_config, "epochs": args.epochs},
-        checkpoint_path="checkpoints/gat_first_run.pt",
-        use_wandb=use_wandb,
-    )
-
-    if use_wandb and wandb:
-        wandb.finish()
-
-    logger.info(f"GAT test metrics: {gat_metrics}")
-
-    logger.info("")
-    logger.info("=" * 60)
-    logger.info("STEP 4: Verifying get_embedding()")
-    logger.info("=" * 60)
-
-    sage_model.eval()
-    with torch.no_grad():
-        emb = sage_model.get_embedding(data.x, data.edge_index)
-    assert emb.shape == (203769, 128), f"Embedding shape mismatch: {emb.shape}"
-    assert not torch.isnan(emb).any(), "NaN in embeddings"
-    logger.info(f"get_embedding() output: {emb.shape} -- OK")
-
-    logger.info("")
-    logger.info("=" * 60)
-    logger.info("STEP 5: Verifying GAT attention weights")
-    logger.info("=" * 60)
-
-    gat_model.eval()
-    with torch.no_grad():
-        out, (edge_idx, alpha) = gat_model(
-            data.x, data.edge_index, return_attention=True
-        )
-    assert out.shape == (203769, 2), f"GAT output shape: {out.shape}"
-    logger.info(
-        f"GAT attention: edge_idx={edge_idx.shape}, alpha={alpha.shape} -- OK"
-    )
-
-    logger.info("")
-    logger.info("=" * 60)
-    logger.info("STAGE 2 RESULTS")
-    logger.info("=" * 60)
-
-    import pandas as pd
-    results_df = pd.DataFrame([
-        {"model": "GraphSAGE (3L, h=128)", **sage_metrics},
-        {"model": "GAT (2L, h=128, 4h)", **gat_metrics},
-    ])
-    print("\n" + results_df.to_string(index=False))
-
-    if args.mock:
-        print(
-            "\n[!] NOTE: Results above are from MOCK data -- "
-            "not real Elliptic features."
-        )
-
-    logger.info("")
-    logger.info("STAGE 2 CHECKLIST")
-    checks = {
-        "GraphSAGE get_embedding() works": emb.shape == (203769, 128),
-        "GAT return_attention works": alpha is not None,
-        "best_model.pt saved": os.path.exists("checkpoints/best_model.pt"),
-        "gat_first_run.pt saved": os.path.exists("checkpoints/gat_first_run.pt"),
-        "No NaN in outputs": (
-            not torch.isnan(emb).any() and not torch.isnan(out).any()
-        ),
-    }
-
-    all_pass = True
-    for check, passed in checks.items():
-        status = "[OK]" if passed else "[FAIL]"
-        if not passed:
-            all_pass = False
-        logger.info(f"  {status} {check}")
-
-    if all_pass:
-        logger.info("\nStage 2 complete!")
-    else:
-        logger.error("\nSome checks failed")
-        sys.exit(1)
 
 if __name__ == "__main__":
     main()

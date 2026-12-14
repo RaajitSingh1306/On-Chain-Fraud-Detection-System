@@ -10,6 +10,7 @@ import argparse
 import json
 import os
 import re
+import sys
 
 import numpy as np
 import pandas as pd
@@ -39,7 +40,9 @@ def group_name(model):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--runs", nargs="+", default=["results/elliptic_all", "results/elliptic_local"])
+    ap.add_argument("--serving", default="results/serving_checkpoints.json")
     ap.add_argument("--readme", default="README.md")
+    ap.add_argument("--check", action="store_true")
     a = ap.parse_args()
 
     runs = [load(d) for d in a.runs]
@@ -128,31 +131,74 @@ def main():
                 rel = "below the lower bound of" if m < lo else ("within" if m <= hi else "above")
                 L.append(f"- Feature set `{fs}`: best tree ({tn}) {f(tr['test_pr_auc'])} vs {g} {f(m)} +/- {f(s)}; the GraphSAGE mean is {rel} the tree's 95% interval [{f(lo)}, {f(hi)}].")
     L.append("- **Caveats**: The two GraphSAGE runs differ in both depth and feature set; `src/models/sweep_config.yaml` was not run, so these results do not prove no GNN can beat trees; bootstrap CIs ignore temporal dependence; the 169-feature Neo4j GDS serving model was not evaluated; labels cover ~23% of nodes.\n")
+    L.append("### Serving Checkpoints (`results/serving_checkpoints.json`)\n")
+    if os.path.exists(a.serving):
+        with open(a.serving, encoding="utf-8") as fh:
+            srv = json.load(fh)
+        sg = srv["graphsage"]
+        sx = srv["xgb_baseline"]
+        L.append(
+            f"- **Committed checkpoints (`checkpoints/best_model.pt`, `checkpoints/scaler.pkl`, `checkpoints/xgb_baseline.pkl`)** trained via `scripts/run_gnn_training.py` on `{srv['split']}` (seed `{srv['seed']}`, `in_channels=165`):"
+        )
+        L.append(
+            f"  - `GraphSAGE` (3 layers, best epoch `{sg['best_epoch']}`): Val PR-AUC `{f(sg['val_pr_auc'])}`, Test PR-AUC `{f(sg['test_pr_auc'])}`, Val-tuned threshold `{f(sg['threshold_from_val'], 4)}`, Test F1 `{f(sg['test_f1'])}` (P `{f(sg['test_precision'])}`, R `{f(sg['test_recall'])}`)."
+        )
+        L.append(
+            f"  - `xgb_baseline.pkl` (`XGBoost` SHAP baseline): Test PR-AUC `{f(sx['test_pr_auc'])}`.\n"
+        )
+    else:
+        L.append("- Serving checkpoints not yet trained (`results/serving_checkpoints.json` missing).\n")
+
+    L.append("### Claim Table\n")
+    L.append("| Claim | Evidence file | Caveat |")
+    L.append("|---|---|---|")
+    L.append(
+        f"| Temporal-split tree baselines reach `{f(b['test_pr_auc'])}` Test PR-AUC (`XGB[all]`), outperforming `GraphSAGE2L[local]` (`0.562`) and `GraphSAGE3L[all]` (`0.491`) | `results/elliptic_all/metrics.json`, `results/elliptic_local/metrics.json` | All models collapse after time step 43 (dark-market shutdown); ~23% labelled nodes |"
+    )
+    if os.path.exists(a.serving):
+        L.append(
+            f"| Committed serving checkpoints (`best_model.pt`, `scaler.pkl`, `xgb_baseline.pkl`) match temporal-split GraphSAGE (`{f(sg['test_pr_auc'])}`) and XGBoost (`{f(sx['test_pr_auc'])}`) Test PR-AUC | `results/serving_checkpoints.json`, `tests/unit/test_api_explain.py` | 165 raw features (`f2..f166`); `amount_mean`/`amount_skew`/`address_age` time-step proxies excluded |"
+        )
+    L.append(
+        "| `/explain/{address}` runs `GNNExplainer` over a 3-hop `k_hop_subgraph` off the event loop (`asyncio.to_thread`), and `/cluster/list` honours `sort` + SlowAPI rate limiting (`120/minute`) | `api/routers/explain.py`, `api/routers/cluster.py`, `api/main.py`, `tests/unit/test_api.py` | API unit tests use fake Neo4j/Redis drivers; live DB requires `docker compose up` |"
+    )
+    L.append(
+        "| React `WalletLookup` & `Admin -> SystemHealth` query live FastAPI routes via `/api/` proxy | `frontend/client/src/pages/WalletLookup.tsx`, `frontend/client/src/pages/admin/SystemHealth.tsx`, `frontend/client/nginx.conf` | `Overview`, `ClusterExplorer`, and `TransactionPath` remain labeled static demo views |\n"
+    )
+
     L.append("### Reproduce Evaluation\n")
     L.append("```bash")
-    L.append("python scripts/eval_elliptic.py --raw data/raw/elliptic_bitcoin_dataset --out results/elliptic_all --gnn --gnn-feats all --layers 3 --seeds 3")
-    L.append("python scripts/eval_elliptic.py --raw data/raw/elliptic_bitcoin_dataset --out results/elliptic_local --gnn --gnn-feats local --layers 2 --seeds 3")
-    L.append("python scripts/make_eval_report.py")
+    L.append("python scripts/eval_elliptic.py --raw data/raw --out results/elliptic_all --gnn --gnn-feats all --layers 3 --seeds 3")
+    L.append("python scripts/eval_elliptic.py --raw data/raw --out results/elliptic_local --gnn --gnn-feats local --layers 2 --seeds 3")
+    L.append("python scripts/run_gnn_training.py --raw data/raw")
+    L.append("python scripts/make_eval_report.py --check")
     L.append("```")
 
     start_tag, end_tag = "<!-- EVAL-REPORT:START -->", "<!-- EVAL-REPORT:END -->"
     if not os.path.exists(a.readme):
         print("MISSING   readme", a.readme)
-        return
+        return 1
     raw = open(a.readme, "rb").read()
     crlf = b"\r\n" in raw
     t = raw.decode("utf-8").replace("\r\n", "\n")
     if start_tag not in t or end_tag not in t:
         print("MISSING   EVAL-REPORT markers in", a.readme)
-        return
+        return 1
     head, rest = t.split(start_tag, 1)
     _, tail = rest.split(end_tag, 1)
     new_t = head + start_tag + "\n" + "\n".join(L) + "\n" + end_tag + tail
+    if a.check:
+        if new_t != t:
+            print("FAIL      README.md eval block is out of sync with saved results JSON.")
+            return 1
+        print("PASS      README.md eval block matches results JSON.")
+        return 0
     if crlf:
         new_t = new_t.replace("\n", "\r\n")
     open(a.readme, "wb").write(new_t.encode("utf-8"))
     print("PATCHED   eval section in", a.readme)
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

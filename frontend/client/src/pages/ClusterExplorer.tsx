@@ -43,7 +43,7 @@ export default function ClusterExplorer() {
       <div className="space-y-2">
         <h1 className="text-h1 font-bold">Cluster Explorer</h1>
         <p className="text-secondary text-body max-w-2xl">
-          Browse Louvain communities by risk profile.
+          Browse Louvain communities by risk profile. <strong>Demo data (static sample, not from the API).</strong>
         </p>
       </div>
 

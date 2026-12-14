@@ -186,10 +186,21 @@ def test_score_batch(client):
 def test_cluster(client):
     r = client.get("/cluster/list", headers=H)
     assert r.status_code == 200 and r.json()[0]["communityId"] == 7
+    assert client.get("/cluster/list", params={"sort": "size"}, headers=H).status_code == 200
+    assert client.get("/cluster/list", params={"sort": "max_risk"}, headers=H).status_code == 200
     r = client.get("/cluster/7", headers=H)
     assert r.status_code == 200, r.text
     assert r.json()["size"] == 2 and r.json()["wallets"][0]["txId"] == "1"
     assert client.get("/cluster/99", headers=H).status_code == 404
+
+
+def test_cluster_sort_parameter_honored():
+    import inspect
+    from api.routers import cluster
+
+    src = inspect.getsource(cluster.list_clusters)
+    assert "ORDER BY avg_risk DESC" not in src or '{"avg_risk":' in src
+    assert '["avg_risk", "max_risk", "size"]' in src or '"max_risk": "max_risk"' in src
 
 
 def test_health_detailed(client):

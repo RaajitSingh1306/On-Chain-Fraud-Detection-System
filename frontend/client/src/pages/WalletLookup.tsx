@@ -9,6 +9,8 @@ import { GraphCanvas } from '@/components/graph/GraphCanvas';
 import { Shield, Info } from 'lucide-react';
 import { BarChart, Bar, XAxis, YAxis, Tooltip as RechartsTooltip, ResponsiveContainer, Cell, ReferenceLine } from 'recharts';
 
+import { apiFetch, getApiKey, setApiKey } from '@/api';
+
 function ShapBarChart({ data }: { data: any[] }) {
   return (
     <div className="h-[300px] w-full mt-4">
@@ -49,34 +51,27 @@ export default function WalletLookup() {
   const [isLoadingExplain, setIsLoadingExplain] = useState(false);
   const [explainData, setExplainData] = useState<any>(null);
 
+  const [error, setError] = useState<string | null>(null);
+  const [apiKeyInput, setApiKeyInput] = useState(getApiKey());
+
   useEffect(() => {
-    if (activeAddress) {
-      setIsLoadingWallet(true);
-      setWalletData(null);
-      setExplainData(null);
-      
-      setTimeout(() => {
-        const seed = activeAddress.length;
-        const isIllicit = seed % 3 === 0;
-        
-        setWalletData({
-          address: activeAddress,
-          label: isIllicit ? 'illicit' : 'licit',
-          riskScore: isIllicit ? 0.87 : 0.12,
-          confidence: isIllicit ? 0.873 : 0.941,
-          timeStep: 42 + (seed % 10),
-          communityId: 1847 + seed,
-          shapFeatures: [
-            { feature: 'burst_score', shap_value: isIllicit ? 0.342 : -0.12, feature_value: isIllicit ? 8.7 : 1.2 },
-            { feature: 'tx_freq', shap_value: isIllicit ? 0.221 : 0.05, feature_value: isIllicit ? 842.0 : 12.0 },
-            { feature: 'value_in', shap_value: isIllicit ? 0.187 : -0.08, feature_value: 14.2 },
-            { feature: 'value_out', shap_value: isIllicit ? 0.042 : -0.01, feature_value: 13.9 },
-            { feature: 'clustering_c', shap_value: -0.092, feature_value: 0.04 },
-          ].sort((a, b) => Math.abs(b.shap_value) - Math.abs(a.shap_value))
-        });
-        setIsLoadingWallet(false);
-      }, 800);
-    }
+    if (!activeAddress) return;
+    setIsLoadingWallet(true);
+    setWalletData(null);
+    setExplainData(null);
+    setError(null);
+    apiFetch<any>(`/wallet/${encodeURIComponent(activeAddress)}`)
+      .then((w) => setWalletData({
+        address: w.address,
+        label: w.predicted_label,
+        riskScore: w.risk_score,
+        confidence: w.confidence,
+        timeStep: w.timeStep,
+        communityId: w.communityId ?? '-',
+        shapFeatures: [],
+      }))
+      .catch((e) => setError(String(e.message ?? e)))
+      .finally(() => setIsLoadingWallet(false));
   }, [activeAddress]);
 
   const handleSearch = () => {
@@ -86,27 +81,34 @@ export default function WalletLookup() {
     }
   };
 
-  const handleExplain = () => {
+  const handleExplain = async () => {
     setIsLoadingExplain(true);
-    setTimeout(() => {
+    setError(null);
+    try {
+      const r = await apiFetch<any>(`/explain/${encodeURIComponent(activeAddress)}`, { method: 'POST' });
+      const edges = r.subgraph_explanation.important_edges as any[];
+      setWalletData((w: any) => ({
+        ...w,
+        shapFeatures: (r.shap_top_features as any[]).map((s) => ({
+          feature: s.feature_name, shap_value: s.shap_value, feature_value: s.feature_value,
+        })),
+      }));
       setExplainData({
         subgraph: {
           nodes: [
-            { id: activeAddress, risk_score: 0.87, predicted_label: 'illicit', borderColor: '#4D6AF5', borderSize: 2 },
-            { id: '0xdef456', risk_score: 0.94, predicted_label: 'illicit' },
-            { id: '0x789abc', risk_score: 0.71, predicted_label: 'unknown' },
-            { id: '0x123xyz', risk_score: 0.12, predicted_label: 'licit' },
+            { id: activeAddress, risk_score: walletData?.riskScore ?? 0, predicted_label: walletData?.label ?? 'unknown', borderColor: '#4D6AF5', borderSize: 2 },
+            ...edges.map((e) => ({ id: e.dst, risk_score: 0, predicted_label: 'unknown' })),
           ],
-          edges: [
-            { src: activeAddress, dst: '0xdef456', importance_score: 0.94, size: 3 },
-            { src: '0x789abc', dst: activeAddress, importance_score: 0.71, size: 2 },
-            { src: activeAddress, dst: '0x123xyz', importance_score: 0.1, size: 1 },
-          ]
+          edges: edges.map((e) => ({ src: e.src, dst: e.dst, importance_score: e.importance_score, size: 1 + 3 * e.importance_score })),
         },
-        rationale: `Flagged due to: High burst_score (8.7, +0.342 SHAP); Connected to 2 illicit nodes in community #1847.`
+        rationale: r.rationale,
+        importance: Object.fromEntries(edges.map((e) => [e.dst, e.importance_score])),
       });
+    } catch (e: any) {
+      setError(String(e.message ?? e));
+    } finally {
       setIsLoadingExplain(false);
-    }, 2000);
+    }
   };
 
   return (
@@ -119,6 +121,14 @@ export default function WalletLookup() {
       </div>
 
       {}
+      <div className="flex gap-2 items-center text-sm">
+        <input type="password" placeholder="API key (X-API-Key)" value={apiKeyInput}
+          onChange={(e) => { setApiKeyInput(e.target.value); setApiKey(e.target.value); }}
+          className="bg-sunken border border-border rounded px-2 py-1 w-64" />
+        <span className="text-muted">Live data from FastAPI (txId = Elliptic transaction ID)</span>
+      </div>
+      {error && <div className="text-danger text-sm">API error: {error}</div>}
+
       <SearchInput 
         placeholder="Enter wallet address or txId..."
         value={searchInput}
@@ -223,7 +233,7 @@ export default function WalletLookup() {
                       <li key={node.id} className="flex items-center justify-between bg-sunken p-2 rounded">
                         <span className="font-mono text-sm">{node.id}</span>
                         <div className="flex items-center gap-3">
-                          <span className="text-xs text-secondary">imp: 0.94</span>
+                          <span className="text-xs text-secondary">imp: {(explainData.importance?.[node.id] ?? 0).toFixed(3)}</span>
                           <LabelBadge label={node.predicted_label} size="sm" />
                         </div>
                       </li>

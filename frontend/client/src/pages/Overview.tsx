@@ -3,10 +3,11 @@ import { TopologyGrid } from '@/components/layout/TopologyGrid';
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell } from 'recharts';
 import { useEffect, useState } from 'react';
 
+// Fixed illustrative histogram shape for the static Overview demo page (avoids jitter on re-render)
 const histogramData = Array.from({ length: 20 }, (_, i) => {
   const bin = (i * 0.05).toFixed(2);
   const center = parseFloat(bin) + 0.025;
-  let count = Math.floor(Math.random() * 1000) + 100;
+  let count = 350 + ((i * 173) % 450);
   if (center < 0.2) count += 15000;
   if (center > 0.8) count += 2000;
   return {
@@ -73,7 +74,7 @@ export default function Overview() {
         <div className="relative z-10 space-y-2 mb-8">
           <h1 className="text-h1 font-bold">System Overview</h1>
           <p className="text-secondary text-body max-w-2xl">
-            Temporal-split evaluation on the Elliptic Bitcoin transaction graph (steps 40–49). Static UI prototype.
+            Temporal-split evaluation on the Elliptic Bitcoin transaction graph (steps 40–49). <strong>Demo overview (static sample distribution; use Wallet Lookup and Admin &rarr; System Health for live API data).</strong>
           </p>
         </div>
 

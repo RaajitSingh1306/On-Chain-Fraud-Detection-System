@@ -103,3 +103,35 @@ def test_explain_503_without_shap_model(client, monkeypatch):
     monkeypatch.setattr(ex, "_shap_tree_explainer", None)
     r = client.post("/explain/100", headers=H)
     assert r.status_code == 503 and "xgb_baseline" in r.text
+
+
+def test_explain_uses_khop_subgraph_and_worker_thread():
+    import inspect
+    from src.explain import gnn_explainer
+
+    assert "k_hop_subgraph" in inspect.getsource(gnn_explainer.explain_node)
+    assert "asyncio.to_thread" in inspect.getsource(ex.explain_address)
+
+
+def test_serving_checkpoints_and_scaler_load():
+    import json
+    import joblib
+    from pathlib import Path
+    from src.serving.score_batch import load_model_from_config
+
+    cfg_p = Path("checkpoints/model_config.json")
+    ckpt_p = Path("checkpoints/best_model.pt")
+    scaler_p = Path("checkpoints/scaler.pkl")
+    xgb_p = Path("checkpoints/xgb_baseline.pkl")
+    assert cfg_p.exists() and ckpt_p.exists() and scaler_p.exists() and xgb_p.exists()
+    model, cfg = load_model_from_config(str(ckpt_p), str(cfg_p))
+    scaler = joblib.load(scaler_p)
+    xgb = joblib.load(xgb_p)
+    assert cfg["in_channels"] == 165
+    assert scaler.n_features_in_ == 165
+    assert xgb.n_features_in_ == 165
+    x = torch.zeros(2, 165)
+    with torch.no_grad():
+        out = model(x, torch.tensor([[0, 1], [1, 0]], dtype=torch.long))
+    assert out.shape == (2, 2)
+

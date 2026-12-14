@@ -156,15 +156,9 @@ def build_features_parquet():
     df, edges = load_base(FEATURES_PATH, CLASSES_PATH, EDGELIST_PATH)
 
     logger.info("Computing engineered features...")
+    # f1 / timeStep / address_age / per-step amount aggregates leak time-step identity; omit from ML features
     df["tx_freq"]     = compute_tx_freq(df, edges)
-    df["amount_mean"], df["amount_skew"] = compute_amount_features(df)
-    df["address_age"] = compute_address_age(df)
     df["burst_score"] = compute_burst_score(df, edges)
-
-    for col in ["amount_mean", "amount_skew"]:
-        df[col] = df.groupby("timeStep")[col].transform(
-            lambda x: x.fillna(x.median())
-        )
 
     neo4j_pwd = os.environ.get("NEO4J_PASSWORD")
     if not neo4j_pwd:
@@ -187,14 +181,13 @@ def build_features_parquet():
     final_cols = (
         ["txId", "timeStep", "class"]
         + FEATURE_COLS
-        + ["tx_freq", "amount_mean", "amount_skew", "address_age",
-           "clusteringCoeff", "burst_score", "pageRank", "communityId"]
+        + ["tx_freq", "clusteringCoeff", "burst_score", "pageRank", "communityId"]
     )
     df = df[final_cols]
 
     df = df.rename(columns={"clusteringCoeff": "clustering_coeff"})
 
-    assert df.shape == (203769, 177), f"Shape mismatch: {df.shape}"
+    assert df.shape == (203769, 174), f"Shape mismatch: {df.shape}"
     nan_counts = df.drop(columns=["class"]).select_dtypes("number").isna().sum()
     if nan_counts.sum() > 0:
         logger.warning(f"NaN found in columns:\n{nan_counts[nan_counts > 0]}")

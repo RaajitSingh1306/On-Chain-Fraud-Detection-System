@@ -35,6 +35,11 @@ def load_pyg_data(
     n_nodes = len(df)
 
     x = torch.tensor(df[FEATURE_COLS].values, dtype=torch.float32)
+    scaler_path = os.environ.get("MODEL_SCALER", "checkpoints/scaler.pkl")
+    if os.path.exists(scaler_path):  # serving models are trained on train-only standardised features
+        import joblib
+        x = torch.tensor(joblib.load(scaler_path).transform(x.numpy()), dtype=torch.float32)
+        logger.info(f"Applied train-only scaler from {scaler_path}")
     logger.info(f"Feature matrix: {x.shape}")
 
     y = torch.full((n_nodes,), -1, dtype=torch.long)

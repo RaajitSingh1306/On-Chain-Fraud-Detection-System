@@ -178,5 +178,6 @@
     "illicit": 1,
     "unknown": -1
   },
-  "_note": "Architecture only; no trained checkpoint is committed. Evaluated models use the 165 raw features (f2-f166); see README.md."
+  "_note": "Trained by scripts/run_gnn_training.py (inductive, steps<=34, train-only scaler). Metrics: results/serving_checkpoints.json",
+  "decision_threshold": 0.8933061957359314
 }

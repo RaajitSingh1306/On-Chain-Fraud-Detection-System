@@ -25,7 +25,7 @@ async def list_clusters(
                  max(t.risk_score) AS max_risk
             WHERE size >= $min_size AND avg_risk >= $min_risk
             RETURN communityId, size, avg_risk, max_risk
-            ORDER BY avg_risk DESC
+            ORDER BY """ + {"avg_risk": "avg_risk", "max_risk": "max_risk", "size": "size"}[sort] + """ DESC
             LIMIT $limit
             """,
             min_size=min_size, min_risk=min_risk, limit=limit
