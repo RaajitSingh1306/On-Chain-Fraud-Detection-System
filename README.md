@@ -35,7 +35,7 @@
 
 A **Graph Neural Network** pipeline for detecting illicit Bitcoin transactions, built on the [Elliptic Bitcoin Transaction Dataset](https://www.kaggle.com/datasets/ellipticco/elliptic-data-set).
 
-The system ingests raw transaction graphs into **Neo4j**, engineers temporal & structural features, trains **GraphSAGE** and **GAT** models with **PyTorch Geometric**, and serves real-time risk scores through a **FastAPI** backend with **Redis** caching — paired with a **React 19** dashboard where `WalletLookup` and `Admin -> SystemHealth` query live `/api/` endpoints (`Overview`, `ClusterExplorer`, and `TransactionPath` are labeled static demo views).
+The system ingests raw transaction graphs into **Neo4j**, engineers temporal & structural features, trains **GraphSAGE** with **PyTorch Geometric** alongside **XGBoost** and **Random Forest** baselines, and serves real-time risk scores through a **FastAPI** backend with **Redis** caching — paired with a **React 19** dashboard where `WalletLookup` and `Admin -> SystemHealth` query live `/api/` endpoints (`Overview`, `ClusterExplorer`, and `TransactionPath` are labeled static demo views).
 
 **Key Numbers:**
 | | |
@@ -54,7 +54,7 @@ The system ingests raw transaction graphs into **Neo4j**, engineers temporal & s
 graph TD
     A[🔗 Bitcoin Blockchain] -->|Raw txns| B[Neo4j Graph DB]
     B -->|PyG Export| C[Feature Engineering]
-    C --> D[GraphSAGE / GAT]
+    C --> D[GraphSAGE / XGBoost]
     D -->|Scores| E[FastAPI + Redis]
     E -->|REST API| F[React Dashboard]
     F -->|Sigma.js| G[🕸️ Graph Viz]
