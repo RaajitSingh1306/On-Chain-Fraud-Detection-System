@@ -1,3 +1,5 @@
+"""End-to-end local training pipeline without Neo4j (download, features, baselines, GNNs)."""
+
 import os
 import sys
 import json
@@ -113,25 +115,25 @@ def engineer_features():
     logger.info("Computing graph features (PageRank, Louvain, clustering)...")
     import networkx as nx
 
-    G = nx.DiGraph()
-    G.add_nodes_from(df["txId"].values)
-    G.add_edges_from(zip(edges["src"].values, edges["dst"].values))
-    logger.info(f"NetworkX graph: {G.number_of_nodes()} nodes, {G.number_of_edges()} edges")
+    graph = nx.DiGraph()
+    graph.add_nodes_from(df["txId"].values)
+    graph.add_edges_from(zip(edges["src"].values, edges["dst"].values))
+    logger.info(f"NetworkX graph: {graph.number_of_nodes()} nodes, {graph.number_of_edges()} edges")
 
     logger.info("  Computing PageRank...")
-    pr = nx.pagerank(G, alpha=0.85, max_iter=20, tol=1e-4)
-    df["pageRank"] = df["txId"].map(pr).fillna(0).values
+    pagerank = nx.pagerank(graph, alpha=0.85, max_iter=20, tol=1e-4)
+    df["pageRank"] = df["txId"].map(pagerank).fillna(0).values
 
     logger.info("  Computing Louvain communities...")
     try:
         import community as community_louvain
-        G_undir = G.to_undirected()
-        partition = community_louvain.best_partition(G_undir, random_state=42)
+        graph_undir = graph.to_undirected()
+        partition = community_louvain.best_partition(graph_undir, random_state=42)
         df["communityId"] = df["txId"].map(partition).fillna(-1).astype(int).values
     except ImportError:
         logger.warning("python-louvain not installed, using label propagation instead")
-        G_undir = G.to_undirected()
-        communities = nx.community.label_propagation_communities(G_undir)
+        graph_undir = graph.to_undirected()
+        communities = nx.community.label_propagation_communities(graph_undir)
         partition = {}
         for i, comm in enumerate(communities):
             for node in comm:
@@ -139,9 +141,9 @@ def engineer_features():
         df["communityId"] = df["txId"].map(partition).fillna(-1).astype(int).values
 
     logger.info("  Computing clustering coefficients...")
-    G_undir = G.to_undirected()
-    cc = nx.clustering(G_undir)
-    df["clustering_coeff"] = df["txId"].map(cc).fillna(0).values
+    graph_undir = graph.to_undirected()
+    clustering_coeff = nx.clustering(graph_undir)
+    df["clustering_coeff"] = df["txId"].map(clustering_coeff).fillna(0).values
 
     for col in ["amount_mean", "amount_skew"]:
         df[col] = df.groupby("timeStep")[col].transform(

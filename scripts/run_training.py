@@ -1,3 +1,5 @@
+"""Convenience script to train a GraphSAGE checkpoint from processed parquet data."""
+
 import os
 import sys
 
@@ -9,6 +11,7 @@ from src.features.build_pyg import load_pyg_data
 import torch
 
 def main():
+    """Load PyG data, train GraphSAGE for 50 epochs, and save best_model.pt."""
     print("Loading PyG data...")
 
     data = load_pyg_data()

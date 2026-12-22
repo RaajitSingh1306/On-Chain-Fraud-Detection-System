@@ -27,6 +27,36 @@
 
 ---
 
+## Quick Start & Repo Layout
+
+```bash
+# Install dependencies
+pip install -r requirements.txt
+
+# Run standalone temporal-split evaluation (no Neo4j / Docker required)
+python scripts/eval_elliptic.py --raw data/raw --out results/elliptic_all --gnn --gnn-feats all --layers 3 --seeds 3
+
+# Verify README eval block matches saved results JSON
+python scripts/make_eval_report.py --check
+
+# Launch full stack (Neo4j, Redis, FastAPI, React dashboard)
+docker compose up --build
+```
+
+| Directory | Purpose |
+|---|---|
+| `src/etl/` | Raw Elliptic CSV ingestion into Neo4j |
+| `src/features/` | Engineered graph/temporal features and PyG `Data` export |
+| `src/models/` | GraphSAGE, GAT, Focal Loss, tabular baselines, and training loops |
+| `src/explain/` | GNNExplainer, SHAP (Tree/Kernel), and rationale generator |
+| `src/serving/` | Batch Neo4j scoring and Redis cache flush |
+| `api/` | FastAPI service (`/wallet`, `/cluster`, `/score`, `/explain`, `/health`) |
+| `scripts/` | Standalone evaluation, checkpoint training, and report sync scripts |
+| `frontend/client/` | React 19 + TypeScript + Vite AML dashboard |
+| `tests/` | Unit tests (`pytest`) and integration/load test harnesses |
+
+---
+
 ## Overview
 
 <table>

@@ -1,3 +1,5 @@
+"""FastAPI endpoint for on-demand GNNExplainer + SHAP transaction explanations."""
+
 from fastapi import APIRouter, Depends, HTTPException, BackgroundTasks, Path
 from typing import Annotated
 
@@ -103,7 +105,7 @@ async def explain_address(address: AddressParam, driver: AsyncDriver = Depends(g
     # GNNExplainer is CPU-heavy: run it off the event loop, on the k-hop subgraph only
     gnn_result = await asyncio.to_thread(explain_node, _gnn_explainer, _data, node_idx)
     subset = gnn_result["subset"]
-    sub_ei = gnn_result["sub_edge_index"]
+    sub_edge_index = gnn_result["sub_edge_index"]
 
     import numpy as np
     x_node = _data.x[node_idx].numpy().reshape(1, -1)
@@ -133,31 +135,31 @@ async def explain_address(address: AddressParam, driver: AsyncDriver = Depends(g
                 address=tx_id
             )
             neighbors = [
-                {"neighbor_id": str(r["neighbor_id"]), "label": r["label"]}
-                async for r in result
+                {"neighbor_id": str(record["neighbor_id"]), "label": record["label"]}
+                async for record in result
             ]
 
     edge_mask_top = []
     edge_mask_full = gnn_result["edge_mask"]
-    for n in neighbors[:3]:
+    for neighbor in neighbors[:3]:
         importance = 0.0
-        neighbor_idx = _txid_to_idx.get(n["neighbor_id"])
+        neighbor_idx = _txid_to_idx.get(neighbor["neighbor_id"])
         if neighbor_idx is not None:
             loc = (subset == neighbor_idx).nonzero(as_tuple=True)[0]
-            c = gnn_result["center"]
-            mask = torch.zeros(sub_ei.size(1), dtype=torch.bool)
+            center_idx = gnn_result["center"]
+            mask = torch.zeros(sub_edge_index.size(1), dtype=torch.bool)
             if len(loc):
-                n_loc = int(loc[0])
-                mask = ((sub_ei[0] == c) & (sub_ei[1] == n_loc)) | (
-                    (sub_ei[1] == c) & (sub_ei[0] == n_loc)
+                neighbor_loc = int(loc[0])
+                mask = ((sub_edge_index[0] == center_idx) & (sub_edge_index[1] == neighbor_loc)) | (
+                    (sub_edge_index[1] == center_idx) & (sub_edge_index[0] == neighbor_loc)
                 )
             if bool(mask.any()):
                 importance = float(edge_mask_full[mask].max())
-        edge_mask_top.append((n["neighbor_id"], importance, n.get("label") or "unknown"))
+        edge_mask_top.append((neighbor["neighbor_id"], importance, neighbor.get("label") or "unknown"))
 
     import torch.nn.functional as F
     with torch.no_grad():
-        logits = _model(_data.x[subset], sub_ei)
+        logits = _model(_data.x[subset], sub_edge_index)
         probs  = F.softmax(logits[gnn_result["center"]], dim=0)
     predicted_label = "illicit" if probs[1] > 0.5 else "licit"
 

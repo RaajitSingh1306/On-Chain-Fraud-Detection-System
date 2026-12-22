@@ -1,3 +1,5 @@
+"""Run batch GNN inference, persist scores and embeddings to Neo4j, and flush Redis."""
+
 import argparse
 import json
 import logging
@@ -70,6 +72,7 @@ async def write_scores_to_neo4j(driver, records: list[dict]):
         )
 
 async def run_batch_scoring(flush_redis: bool = True):
+    """Score all transactions with the configured checkpoint and write results to Neo4j."""
     start = time.time()
     logger.info("Loading model + config...")
     model, config = load_model_from_config(MODEL_CHECKPOINT, MODEL_CONFIG)
@@ -90,8 +93,12 @@ async def run_batch_scoring(flush_redis: bool = True):
 
     risk_scores     = probs[:, 1].numpy()
     confidence      = probs.max(dim=1).values.numpy()
-    thr             = config.get("decision_threshold")
-    predicted_class = (risk_scores >= float(thr)).astype(int) if thr is not None else probs.argmax(dim=1).numpy()
+    threshold       = config.get("decision_threshold")
+    predicted_class = (
+        (risk_scores >= float(threshold)).astype(int)
+        if threshold is not None
+        else probs.argmax(dim=1).numpy()
+    )
     label_map_inv   = {1: "illicit", 0: "licit"}
 
     import pandas as pd

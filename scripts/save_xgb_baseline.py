@@ -17,21 +17,22 @@ from src.features.build_pyg import load_pyg_data
 
 
 def main():
+    """Fit XGBoost on train-split raw features and save checkpoints/xgb_baseline.pkl."""
     data = load_pyg_data()
-    m = data.train_mask & (data.y >= 0)
-    x = data.x[m].numpy()
-    y = data.y[m].numpy()
-    pos = max(1, int((y == 1).sum()))
-    neg = int((y == 0).sum())
-    clf = XGBClassifier(
+    train_mask = data.train_mask & (data.y >= 0)
+    x_train = data.x[train_mask].numpy()
+    y_train = data.y[train_mask].numpy()
+    n_pos = max(1, int((y_train == 1).sum()))
+    n_neg = int((y_train == 0).sum())
+    xgb_model = XGBClassifier(
         n_estimators=300, max_depth=6, learning_rate=0.1, subsample=0.8,
-        colsample_bytree=0.8, scale_pos_weight=neg / pos, eval_metric="aucpr",
+        colsample_bytree=0.8, scale_pos_weight=n_neg / n_pos, eval_metric="aucpr",
         n_jobs=-1, random_state=42,
     )
-    clf.fit(x, y)
+    xgb_model.fit(x_train, y_train)
     os.makedirs("checkpoints", exist_ok=True)
-    joblib.dump(clf, "checkpoints/xgb_baseline.pkl")
-    print("saved checkpoints/xgb_baseline.pkl  train rows:", len(y), " illicit:", pos)
+    joblib.dump(xgb_model, "checkpoints/xgb_baseline.pkl")
+    print("saved checkpoints/xgb_baseline.pkl  train rows:", len(y_train), " illicit:", n_pos)
 
 
 if __name__ == "__main__":

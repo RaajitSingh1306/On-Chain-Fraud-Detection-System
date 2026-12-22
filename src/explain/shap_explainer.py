@@ -1,3 +1,5 @@
+"""SHAP TreeExplainer (XGBoost) and KernelExplainer (GNN) wrappers."""
+
 import shap
 import numpy as np
 import torch
@@ -51,17 +53,17 @@ def compute_shap_for_node(
     shap_values = explainer.shap_values(x_node)
 
     if isinstance(shap_values, list):
-        sv = shap_values[1][0]  
+        node_shap_values = shap_values[1][0]
     else:
-        sv = shap_values[0]     
+        node_shap_values = shap_values[0]
 
-    sorted_idx = np.argsort(np.abs(sv))[::-1][:top_k]
+    sorted_idx = np.argsort(np.abs(node_shap_values))[::-1][:top_k]
 
     return [
         {
             "feature_name": feature_names[i],
             "feature_value": float(x_node[0, i]),
-            "shap_value": float(sv[i]),
+            "shap_value": float(node_shap_values[i]),
         }
         for i in sorted_idx
     ]

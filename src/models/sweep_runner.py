@@ -1,3 +1,5 @@
+"""Weights & Biases hyperparameter sweep runner for GraphSAGE and GAT."""
+
 import os
 import sys
 
@@ -10,26 +12,27 @@ from src.models.train import train
 from src.features.build_pyg import load_pyg_data
 
 def sweep_train():
+    """Run a single W&B sweep trial using hyperparameters from wandb.config."""
     wandb.init()
-    cfg = wandb.config
+    config = wandb.config
 
     data = load_pyg_data("data/processed/features_combined.parquet")
 
-    if cfg.model_type == "graphsage":
+    if config.model_type == "graphsage":
         model = GraphSAGE(
             in_channels=data.x.shape[1],
-            hidden_channels=cfg.hidden_channels,
+            hidden_channels=config.hidden_channels,
             out_channels=2,
-            num_layers=cfg.num_layers,
-            dropout=cfg.dropout,
-            aggr=cfg.aggr,
+            num_layers=config.num_layers,
+            dropout=config.dropout,
+            aggr=config.aggr,
         )
     else:
         model = GAT(
             in_channels=data.x.shape[1],
-            hidden_channels=cfg.hidden_channels,
+            hidden_channels=config.hidden_channels,
             out_channels=2,
-            dropout=cfg.dropout,
+            dropout=config.dropout,
 
         )
 
@@ -37,7 +40,7 @@ def sweep_train():
     train(
         model=model,
         data=data,
-        config=dict(cfg),
+        config=dict(config),
         checkpoint_path=f"checkpoints/sweep_{wandb.run.id}.pt",
         use_wandb=True,
     )

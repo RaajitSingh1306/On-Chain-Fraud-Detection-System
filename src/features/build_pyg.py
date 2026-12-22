@@ -1,3 +1,5 @@
+"""Build a PyTorch Geometric Data object from processed parquet features and edgelist."""
+
 import os
 import torch
 import pandas as pd
@@ -58,9 +60,9 @@ def load_pyg_data(
 
         rng = np.random.default_rng(42)
         n_edges = 234355  
-        src = rng.integers(0, n_nodes, size=n_edges)
-        dst = rng.integers(0, n_nodes, size=n_edges)
-        edge_index = torch.tensor(np.stack([src, dst]), dtype=torch.long)
+        src_indices = rng.integers(0, n_nodes, size=n_edges)
+        dst_indices = rng.integers(0, n_nodes, size=n_edges)
+        edge_index = torch.tensor(np.stack([src_indices, dst_indices]), dtype=torch.long)
     else:
         logger.info(f"Loading edgelist: {edgelist_path}")
         edges_df = pd.read_csv(edgelist_path)

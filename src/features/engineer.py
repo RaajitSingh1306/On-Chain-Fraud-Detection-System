@@ -1,3 +1,5 @@
+"""Compute tabular/graph features via Neo4j GDS and export features_combined.parquet."""
+
 import pandas as pd
 import numpy as np
 from scipy.stats import skew
@@ -18,6 +20,7 @@ OUTPUT_PATH    = "data/processed/features_combined.parquet"
 FEATURE_COLS   = [f"f{i}" for i in range(1, 167)]
 
 def load_base(features_path, classes_path, edgelist_path):
+    """Load and merge raw Elliptic features, class labels, and directed edgelist."""
     features = pd.read_csv(features_path, header=None,
                            names=["txId"] + FEATURE_COLS)  # 167 cols; f1 = time step
     features["timeStep"] = features["f1"].astype(int)
@@ -144,7 +147,7 @@ def run_gds_algorithms(driver) -> pd.DataFrame:
             RETURN t.txId AS txId, t.pageRank AS pageRank,
                    t.communityId AS communityId, t.clusteringCoeff AS clusteringCoeff
         """)
-        records = [r.data() for r in result]
+        records = [record.data() for record in result]
 
     return pd.DataFrame(records)
 

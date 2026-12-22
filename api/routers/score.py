@@ -1,3 +1,5 @@
+"""FastAPI endpoint for batch lookup of pre-computed transaction risk scores."""
+
 from fastapi import APIRouter, Depends
 
 try:
@@ -45,12 +47,12 @@ async def batch_score(
                 addresses=[parse_tx_id(a) for a in addresses if parse_tx_id(a) is not None]
             )
             records = []
-            async for r in result:
-                d = r.data()
-                d["address"] = str(d["address"])
-                records.append(d)
+            async for record in result:
+                row_dict = record.data()
+                row_dict["address"] = str(row_dict["address"])
+                records.append(row_dict)
 
-    found = {r.get("address") for r in records}
+    found = {record.get("address") for record in records}
     for addr in addresses:
         if addr not in found:
             records.append({

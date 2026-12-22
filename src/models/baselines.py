@@ -1,3 +1,5 @@
+"""Train and evaluate Logistic Regression, Random Forest, and XGBoost baselines."""
+
 import pandas as pd
 import numpy as np
 from sklearn.linear_model import LogisticRegression
@@ -70,21 +72,21 @@ def eval_metrics(
         Dict with precision, recall, f1, pr_auc on illicit class.
     """
     preds = (probs >= 0.5).astype(int)
-    prec, rec, f1, _ = precision_recall_fscore_support(
+    precision, recall, f1, _ = precision_recall_fscore_support(
         y_true, preds, labels=[1], average="binary", zero_division=0
     )
     pr_auc = average_precision_score(y_true, probs)
 
     metrics = {
         "model": model_name,
-        "precision": float(prec),
-        "recall": float(rec),
+        "precision": float(precision),
+        "recall": float(recall),
         "f1": float(f1),
         "pr_auc": float(pr_auc),
     }
     logger.info(
         f"{model_name} → PR-AUC: {pr_auc:.4f}  F1: {f1:.4f}  "
-        f"P: {prec:.4f}  R: {rec:.4f}"
+        f"P: {precision:.4f}  R: {recall:.4f}"
     )
     return metrics
 

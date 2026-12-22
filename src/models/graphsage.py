@@ -1,3 +1,5 @@
+"""GraphSAGE node classifier and embedding extractor for Elliptic transactions."""
+
 import torch
 import torch.nn as nn
 import torch.nn.functional as F

@@ -1,3 +1,5 @@
+"""Format SHAP feature attributions and top edge weights into analyst-readable text."""
+
 FEATURE_READABLE_NAMES = {
     "tx_freq": "transaction frequency",
     "amount_mean": "mean transaction amount",

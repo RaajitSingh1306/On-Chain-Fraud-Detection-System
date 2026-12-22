@@ -1,3 +1,5 @@
+"""Load raw Elliptic Bitcoin transaction nodes and FLOWS_TO edges into Neo4j."""
+
 import pandas as pd
 from neo4j import GraphDatabase
 import os

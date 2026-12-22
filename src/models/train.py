@@ -1,3 +1,5 @@
+"""Training and evaluation loops for PyTorch Geometric fraud-detection GNNs."""
+
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
@@ -81,7 +83,7 @@ def evaluate(
     preds = probs.argmax(axis=1)
     y_true = y_masked.numpy()
 
-    prec, rec, f1, _ = precision_recall_fscore_support(
+    precision, recall, f1, _ = precision_recall_fscore_support(
         y_true, preds, labels=[1], average="binary", zero_division=0
     )
 
@@ -95,8 +97,8 @@ def evaluate(
         roc_auc = 0.0  
 
     return {
-        "precision": float(prec),
-        "recall": float(rec),
+        "precision": float(precision),
+        "recall": float(recall),
         "f1": float(f1),
         "pr_auc": float(pr_auc),
         "roc_auc": float(roc_auc),

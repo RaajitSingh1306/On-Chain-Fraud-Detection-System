@@ -1,3 +1,5 @@
+"""Run Stage 1 baseline training (LR, RF, XGBoost), save checkpoint, and plot PR curves."""
+
 import argparse
 import logging
 import os

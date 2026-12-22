@@ -1,8 +1,11 @@
+"""Fetch finished Weights & Biases runs and export a comparison table CSV."""
+
 import argparse
 import pandas as pd
 import sys
 
 def compare_models(entity_project: str):
+    """Query finished W&B runs for entity_project and write docs/model_comparison.csv."""
     try:
         import wandb
     except ImportError:

@@ -1,3 +1,5 @@
+"""GNNExplainer helpers for producing 3-hop subgraph explanations per node."""
+
 import torch
 from torch_geometric.explain import Explainer, GNNExplainer
 from torch_geometric.data import Data
@@ -41,13 +43,13 @@ def explain_node(
     from torch_geometric.utils import k_hop_subgraph
 
     # Explain only the 3-hop computation subgraph (matches a 3-layer GraphSAGE receptive field)
-    subset, sub_ei, mapping, _ = k_hop_subgraph(
+    subset, sub_edge_index, mapping, _ = k_hop_subgraph(
         node_idx, 3, data.edge_index, relabel_nodes=True, num_nodes=data.x.size(0)
     )
     center = int(mapping.view(-1)[0])
     explanation = explainer(
         x=data.x[subset],
-        edge_index=sub_ei,
+        edge_index=sub_edge_index,
         index=center,
     )
 
@@ -61,7 +63,7 @@ def explain_node(
 
     return {
         "subset": subset.detach().cpu(),
-        "sub_edge_index": sub_ei.detach().cpu(),
+        "sub_edge_index": sub_edge_index.detach().cpu(),
         "center": center,
         "node_mask": node_mask.detach().cpu(),
         "edge_mask": edge_mask.detach().cpu(),

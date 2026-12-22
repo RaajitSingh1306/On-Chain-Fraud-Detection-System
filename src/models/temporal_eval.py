@@ -1,3 +1,5 @@
+"""Per-timestep F1 evaluation and plotting for temporal distribution shift."""
+
 import torch
 import torch.nn.functional as F
 import numpy as np
@@ -27,21 +29,22 @@ def evaluate_per_timestep(
     preds = probs.argmax(axis=1)
 
     results = {}
-    for t in time_steps:
-        mask = (data.time_step == t) & (data.y >= 0)
+    for step in time_steps:
+        mask = (data.time_step == step) & (data.y >= 0)
         if mask.sum() == 0:
             continue
-        y_t = data.y[mask].numpy()
-        p_t = preds[mask]
-        f1 = f1_score(y_t, p_t, labels=[1], average="binary", zero_division=0)
-        n_illicit = (y_t == 1).sum()
-        results[t] = {"f1": float(f1), "n_illicit": int(n_illicit), "n_total": int(mask.sum())}
+        y_step = data.y[mask].numpy()
+        pred_step = preds[mask]
+        f1 = f1_score(y_step, pred_step, labels=[1], average="binary", zero_division=0)
+        n_illicit = (y_step == 1).sum()
+        results[step] = {"f1": float(f1), "n_illicit": int(n_illicit), "n_total": int(mask.sum())}
 
     return results
 
 def plot_f1_over_time(results: dict, output_path: str = "docs/figures/f1_over_time.png"):
+    """Plot illicit-class F1 score across evaluation time steps and save the figure."""
     steps = sorted(results.keys())
-    f1_vals = [results[t]["f1"] for t in steps]
+    f1_vals = [results[step]["f1"] for step in steps]
 
     fig, ax = plt.subplots(figsize=(10, 4))
     ax.plot(steps, f1_vals, marker="o", color="#ef4444", linewidth=2)
