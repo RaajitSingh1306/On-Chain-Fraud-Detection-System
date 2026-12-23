@@ -212,7 +212,7 @@ def main():
     if crlf:
         updated_content = updated_content.replace("\n", "\r\n")
     open(args.readme, "wb").write(updated_content.encode("utf-8"))
-    print("PATCHED   eval section in", args.readme)
+    print("UPDATED   eval section in", args.readme)
     return 0
 
 
