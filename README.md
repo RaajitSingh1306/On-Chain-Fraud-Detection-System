@@ -1,6 +1,6 @@
 # On-Chain Fraud Detection — Temporal GNN & AML Intelligence
 
-**Status:** Partial   ·   **Demo:** none (local Docker stack + standalone evaluation; `Overview`, `ClusterExplorer`, and `TransactionPath` UI views are static demos)
+**Status:** Partial   ·   **Demo:** none (local Docker stack + standalone evaluation; `Overview`, `ClusterExplorer`, and `TransactionPath` UI views are static demos)   ·   **Repo:** [GitHub](https://github.com/RaajitSingh1306/On-Chain-Fraud-Detection-System)
 
 Detects illicit Bitcoin transactions on the Elliptic temporal graph (203,769 nodes, 234,355 edges, 49 time steps). On the temporal test split (steps 40–49), **XGBoost[all] reaches PR-AUC 0.670** (F1 `0.717`) vs **0.236** for logistic regression, **0.562 ± 0.007** for 2-layer GraphSAGE[local], and **0.491 ± 0.011** for 3-layer GraphSAGE[all] — every model collapses after the step-43 dark-market shutdown.
 
