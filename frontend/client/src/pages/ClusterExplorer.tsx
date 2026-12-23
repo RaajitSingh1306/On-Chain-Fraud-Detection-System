@@ -79,7 +79,6 @@ export default function ClusterExplorer() {
               <th className="p-4 font-medium">Avg Risk</th>
               <th className="p-4 font-medium">Max Risk</th>
               <th className="p-4 font-medium">Risk Bar</th>
-              <th className="p-4 font-medium">Action</th>
             </tr>
           </thead>
           <tbody>
@@ -95,19 +94,11 @@ export default function ClusterExplorer() {
                       <div className="h-full rounded-full" style={{ width: `${row.avg * 100}%`, background: 'linear-gradient(90deg, var(--color-risk-low), var(--color-risk-medium), var(--color-risk-high))' }} />
                     </div>
                   </td>
-                  <td className="p-4">
-                    <button 
-                      onClick={() => alert(`Navigating to details for community ${row.id}... (WIP)`)}
-                      className="text-accent hover:underline text-sm font-medium"
-                    >
-                      View
-                    </button>
-                  </td>
                 </tr>
               ))
             ) : (
               <tr>
-                <td colSpan={6} className="p-8 text-center text-muted">
+                <td colSpan={5} className="p-8 text-center text-muted">
                   No clusters match the selected filters.
                 </td>
               </tr>

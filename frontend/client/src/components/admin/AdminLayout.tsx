@@ -1,6 +1,6 @@
 import { Outlet, Navigate, NavLink } from 'react-router-dom';
 import { useAuthStore } from '@/store/auth';
-import { Activity, Database, Server, Settings, ArrowLeft, LogOut } from 'lucide-react';
+import { Activity, Database, ArrowLeft, LogOut } from 'lucide-react';
 
 export default function AdminLayout() {
   const { token, logout } = useAuthStore();
@@ -12,9 +12,6 @@ export default function AdminLayout() {
   const links = [
     { name: 'System Health', path: '/admin/health', icon: Activity },
     { name: 'Model Registry', path: '/admin/models', icon: Database },
-    { name: 'Batch Jobs', path: '/admin/jobs', icon: Server },
-    { name: 'Feature Audit', path: '/admin/features', icon: Settings },
-    { name: 'Load Test', path: '/admin/loadtest', icon: Activity },
   ];
 
   return (
